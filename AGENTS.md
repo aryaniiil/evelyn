@@ -5,18 +5,18 @@ Standing instructions for AI agents working in `E:\Evelyn`. Keep changes small, 
 ## Layout
 
 - `PHASE.md` — the nine-phase programme. Work on one phase at a time; record what changed.
-- `deepseek-harness/` — upstream DeepSeek Harness source checkout (separate git repository, own `node_modules` installed with pnpm). `npm run dev` at the workspace root runs its `dev:web` script with source watchers; edits under `apps/web/` or `packages/client/` trigger a Vite rebuild every few seconds. Do not change its git configuration or dependencies without telling the user.
+- `deepseek-harness/` — DeepSeek Harness source, now tracked directly in this repository (its former git history is backed up outside the workspace). It has its own `node_modules` from pnpm, ignored by Git. `npm run dev` at the workspace root runs its `dev:web` script with source watchers; edits under `apps/web/` or `packages/client/` trigger a Vite rebuild in a few seconds.
 - `evelyn/` — the Evelyn workspace: module owners for phases 01–09, provider templates, verification scripts, tests, and local logs.
 - `brand/` — Evelyn logo/favicon artwork. Product UI is rebranded to Evelyn; `node scripts/rebrand.mjs` reapplies the string changes if upstream files are updated.
-- The generated codebase map was removed at the user's request. Recreate it with `git -C deepseek-harness ls-files` and `git -C deepseek-harness grep` when an index is needed.
+- For an index of the harness source, use `git ls-files deepseek-harness` and `git grep -n '/api' -- deepseek-harness/packages`.
 
 ## How to read the codebase
 
-1. Get the file inventory with `git -C deepseek-harness ls-files` and locate API paths with `git -C deepseek-harness grep -n '/api' HEAD -- packages`. Paths are relative to `deepseek-harness/`.
+1. Get the file inventory with `git ls-files deepseek-harness` and locate API paths with `git grep -n '/api' -- deepseek-harness/packages`. Paths are relative to the workspace root.
 2. Read `deepseek-harness/README.md` and `deepseek-harness/docs/architecture.md` before changing anything under `packages/`.
 3. DeepSeek Harness is an all-plugin Cordis system. Start from the owning package: `packages/<group>/<pkg>/README.md`, then `src/index.ts`. Find the owner with the `ctx.<name>` key in `docs/capability-seams.md`.
 4. Read source files in `deepseek-harness/` directly. For UI work, `apps/web/src/main.ts` is the browser entry; client shell code lives under `packages/client/web/src/` and feature UI under `packages/client/ui-*/src/`.
-5. For HTTP entry points, use `git -C deepseek-harness grep -n '/api' HEAD -- packages`. Browser-to-Host calls are Remote methods marked `@Remote` / `@RemoteScope` and travel through `/api/remote.mux`.
+5. For HTTP entry points, use `git grep -n '/api' -- deepseek-harness/packages`. Browser-to-Host calls are Remote methods marked `@Remote` / `@RemoteScope` and travel through `/api/remote.mux`.
 6. Follow the turn flow in `docs/agent-lifecycle.md` when changing agent behaviour. New behaviour belongs on a documented extension point, not in `agent-loop`.
 7. Follow the model boundary: every model-visible input must be reconstructable from the session log.
 
@@ -34,8 +34,8 @@ Standing instructions for AI agents working in `E:\Evelyn`. Keep changes small, 
 ```sh
 npm run dev                 # launch source dev server + watchers on 127.0.0.1:3080
 npm run dev:fast            # same, but skip the initial full build
-git -C deepseek-harness ls-files
-git -C deepseek-harness show HEAD:packages/core/agent-loop/src/index.ts
+git ls-files deepseek-harness
+git show HEAD:deepseek-harness/packages/core/agent-loop/src/index.ts
 npm test
 npm --prefix evelyn run verify:env
 npm --prefix evelyn run smoke:dsh

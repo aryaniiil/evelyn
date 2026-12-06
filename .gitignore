@@ -1,11 +1,19 @@
-# Upstream reference checkout (its own git repository)
-# deepseek-harness/
+# Dependencies and build outputs (workspace and harness)
+node_modules/
+**/node_modules/
+**/lib/
+**/dist/
+**/.turbo/
+**/.cache/
 
-# Workspace runtime artefacts
-evelyn/node_modules/
+# Local environment and logs
 evelyn/.env
 evelyn/.env.*
 !evelyn/.env.example
 evelyn/logs/*
 !evelyn/logs/.gitkeep
 *.log
+
+# Editor/OS noise
+.DS_Store
+Thumbs.db
