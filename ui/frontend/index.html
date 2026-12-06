@@ -5,62 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/assets/favicon.png" />
     <title>Evelyn</title>
-    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/styles/tokens.css" />
+    <link rel="stylesheet" href="/styles/base.css" />
+    <link rel="stylesheet" href="/styles/shell.css" />
+    <link rel="stylesheet" href="/styles/components.css" />
   </head>
   <body>
-    <div class="app">
-      <aside class="sidebar" id="sidebar">
-        <div class="brand-row">
-          <img src="/assets/mark.png" alt="" class="brand-mark" />
-          <span class="brand-name">Evelyn</span>
-          <button class="rail-toggle" id="rail-toggle" title="Toggle sidebar" aria-label="Toggle sidebar">☰</button>
-        </div>
-
-        <button class="new-conversation" id="new-conversation">
-          <span class="plus">＋</span> New conversation
-        </button>
-
-        <label class="search-wrap">
-          <span class="search-icon">⌕</span>
-          <input id="search" type="search" placeholder="Search" autocomplete="off" />
-        </label>
-
-        <nav class="nav" id="nav" aria-label="Evelyn sections"></nav>
-
-        <div class="sidebar-foot">
-          <div class="status-block">
-            <div class="status-row">
-              <span class="dot ok" id="local-dot"></span>
-              <span>Local PC</span>
-              <span class="status-label" id="local-status">Connecting…</span>
-            </div>
-            <div class="status-row">
-              <span class="dot idle" id="cloud-dot"></span>
-              <span>Cloud execution</span>
-              <span class="status-label" id="cloud-status">Not configured</span>
-            </div>
-          </div>
-          <button class="profile-button" id="profile-button">
-            <img src="/assets/mark.png" alt="" class="profile-mark" />
-            <span class="profile-copy">
-              <span class="profile-name" id="profile-name">You</span>
-              <span class="profile-sub">Profile &amp; settings</span>
-            </span>
-          </button>
-        </div>
-      </aside>
-
-      <main class="main">
-        <header class="main-header">
-          <div>
-            <h1 id="view-title">Home</h1>
-            <p id="view-subtitle">Overview</p>
-          </div>
-          <span class="engine" id="engine">Codex SDK</span>
-        </header>
-        <section class="content" id="content"></section>
-      </main>
-    </div>
-    <script type="module" src="/app.js"></script>
+    <div class="app" id="app"></div>
+    <script type="module" src="/js/app.js"></script>
   </body>
 </html>

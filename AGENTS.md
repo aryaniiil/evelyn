@@ -6,7 +6,7 @@ Evelyn is built on the **OpenAI Codex Python SDK** with a Tauri desktop UI. Deep
 
 - `PHASE.md` — original nine-phase programme; treat it as a roadmap, not a description of the current runtime.
 - `evelyn/` — Python package: Codex agent wrapper, HTTP API, CLI.
-- `ui/` — Tauri application (`ui/src-tauri/`) and web frontend (`ui/frontend/`).
+- `ui/` — Tauri application (`ui/src-tauri/`) and web frontend (`ui/frontend/`). Each screen is a separate module in `js/screens/`; shared chrome is in `js/components/`, core helpers in `js/core/`, and styles are split into `styles/tokens.css`, `base.css`, `shell.css`, and `components.css`. Follow the monochrome design system in `inspiration/stitch_evelyn_autonomous_agent_interface/evelyn_design_system.md`.
 - `brand/` — Evelyn logo/favicon artwork used by the UI.
 - `.env.example` — environment variables; copy to `.env` and never commit real credentials.
 
