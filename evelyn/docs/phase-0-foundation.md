@@ -66,7 +66,7 @@ Original license notice: upstream is MIT; keep its `LICENSE` and `THIRD_PARTY_NO
 ## Provider and prompt-cache configuration
 
 - Keys live in environment variables, never in Git: copy `.env.example` to `.env` and fill only the routes you use. `verify:env` reports which variables are set without printing their values.
-- Official DeepSeek route: mount `dsh-deepseek-auth` + `dsh-llm-deepseek-api-key` with `apiKeyEnv: DEEPSEEK_API_KEY`. The adapter sends DSH attribution, plugin-inventory, and session-log wire extensions to eligible endpoints.
+- Official DeepSeek route: the installed web profile already mounts `@deepseek-ai/dsh-llm-deepseek-api-key` with `apiKeyEnv` defaulting to `DEEPSEEK_API_KEY`; the overlay makes that explicit. The adapter sends DSH attribution, plugin-inventory, and session-log wire extensions to eligible endpoints. The source-tree-only `dsh-deepseek-auth` package is not in the published CLI.
 - Additional routes: mount `dsh-llm-pi-ai` with a `providers` map; each key is the provider route name used by `ctx.llm` and the agent's model selection. `apiKeyEnv` resolves the credential per request through `ctx.credentials`.
 - Prompt caching: pi-ai profiles expose `cacheRetention` (`none` | `short` | `long`) and `compat.cacheControlFormat` / `compat.promptCacheKeyMode` (`enabled` | `disabled` | `auto`) / `compat.supportsLongCacheRetention`. These are provider-specific wire switches; start with `short` and measure before enabling long retention. DeepSeek's official adapter does not implement the provider-neutral cache knobs.
 - Validation: an unregistered provider fails with `NO_ADAPTER`, a malformed key with `INVALID_CREDENTIAL`, and a bad config key fails at plugin load. Do not add silent fallbacks.
@@ -99,6 +99,7 @@ Results are written to `logs/environment.json`, `logs/packages.json`, and `logs/
 | `dsh --version` | Pass — prints `0.2.2-rc.5` |
 | `dsh --help` | Pass — profiles `web`, `headless`, `sdk`, `acp`; `--patch` and `--dump-config` available |
 | `dsh --profile web --dump-config` | Pass — composed tree boots on paper: `dsh-base` + `dsh-web-app`, DeepSeek official and pi-ai adapters, sandbox/approval, jobs, session persistence, tools |
+| `dsh --profile web --patch ./config/providers.example.yml --dump-config` | Pass — overlay applies cleanly: DeepSeek key ref, two pi-ai routes with cache settings, default model selection |
 | Installed capability packages | 328 `@deepseek-ai` packages: computer-use 3, shell 20, jobs 11, LLM 11; browser-use 0 and SSH 0 in the published CLI |
 | `npm test` | Pass — 4 foundation tests |
 | Live API turn (`DEEPSEEK_API_KEY`) | Skipped — placeholder-only credential policy |

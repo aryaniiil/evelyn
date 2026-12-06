@@ -50,6 +50,9 @@ if (!existsSync(pkgDir)) {
     report.checks.push(run(entry, ['--version'], 30_000))
     report.checks.push(run(entry, ['--help'], 30_000))
     report.checks.push(run(entry, ['--profile', 'web', '--dump-config'], 120_000))
+    report.checks.push(run(entry, [
+      '--profile', 'web', '--patch', './config/providers.example.yml', '--dump-config',
+    ], 120_000))
     if (process.env.DEEPSEEK_API_KEY) {
       report.liveTurn = run(entry, ['headless', 'Reply with the single word OK.'], 180_000)
     }
