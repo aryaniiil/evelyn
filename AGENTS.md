@@ -5,7 +5,7 @@ Standing instructions for AI agents working in `E:\Evelyn`. Keep changes small, 
 ## Layout
 
 - `PHASE.md` — the nine-phase programme. Work on one phase at a time; record what changed.
-- `deepseek-harness/` — DeepSeek Harness source, now tracked directly in this repository (its former git history is backed up outside the workspace). It has its own `node_modules` from pnpm, ignored by Git. `npm run dev` at the workspace root runs its `dev:web` script with source watchers; edits under `apps/web/` or `packages/client/` trigger a Vite rebuild in a few seconds.
+- `deepseek-harness/` — DeepSeek Harness source, now tracked directly in this repository (its former git history is backed up outside the workspace). It has its own `node_modules` from pnpm, ignored by Git. `npm run dev` at the workspace root starts the source Host with native file watchers and opens the browser; bundle rebuilds are pushed to the page over the client HMR stream. `npm run dev:fast` skips the initial build.
 - `evelyn/` — the Evelyn workspace: module owners for phases 01–09, provider templates, verification scripts, tests, and local logs.
 - `brand/` — Evelyn logo/favicon artwork. Product UI is rebranded to Evelyn; `node scripts/rebrand.mjs` reapplies the string changes if upstream files are updated.
 - For an index of the harness source, use `git ls-files deepseek-harness` and `git grep -n '/api' -- deepseek-harness/packages`.
@@ -32,7 +32,7 @@ Standing instructions for AI agents working in `E:\Evelyn`. Keep changes small, 
 ## Quick reference
 
 ```sh
-npm run dev                 # launch source dev server + watchers on 127.0.0.1:3080
+npm run dev                 # source host + native watchers + browser, HMR-style bundle reloads
 npm run dev:fast            # same, but skip the initial full build
 git ls-files deepseek-harness
 git show HEAD:deepseek-harness/packages/core/agent-loop/src/index.ts

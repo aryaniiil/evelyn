@@ -5,8 +5,8 @@
   "type": "module",
   "description": "Evelyn workspace entry point. `npm run dev` launches DeepSeek Harness.",
   "scripts": {
-    "dev": "pnpm --dir deepseek-harness run dev:web -- --no-open",
-    "dev:fast": "pnpm --dir deepseek-harness run dev:web -- --skip-build --no-open",
+    "dev": "pnpm --dir deepseek-harness exec tsx scripts/dev-web.ts",
+    "dev:fast": "pnpm --dir deepseek-harness exec tsx scripts/dev-web.ts --skip-build",
     "dev:published": "node evelyn/node_modules/@deepseek-ai/dsh/lib/bin.js web --no-open",
     "verify": "npm --prefix evelyn run verify:env",
     "test": "npm --prefix evelyn test"
