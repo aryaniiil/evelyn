@@ -111,7 +111,7 @@ A generated codebase map was produced (25,279 tracked files, 103 API path litera
 
 The upstream checkout is user-managed: code directories are present, while documentation, guidelines, and build-meta files have been removed locally by the user. Do not restore those files; read them from git with `git -C deepseek-harness show HEAD:<path>` when needed. Root `AGENTS.md` explains the reading order and rules.
 
-`npm run dev` at `E:\Evelyn` launches the installed DeepSeek Harness Web UI at `http://127.0.0.1:3080` with `--no-open`. Verified: token-authenticated request returned HTTP 200 and `<title>DeepSeek Harness</title>`. `npm run dev:source` is reserved for a source build and requires Node ≥24.22.3 plus pnpm 11.28.5, which are not installed here.
+`npm run dev` at `E:\Evelyn` now runs the source checkout's `dev:web` script: `pnpm --dir deepseek-harness run dev:web -- --no-open`. pnpm 11.28.5 is installed and the workspace dependencies are installed in `deepseek-harness/node_modules`. Verified: token-authenticated request returned HTTP 200, and touching `apps/web/index.html` triggered a new Vite watch rebuild. The page title in source mode is `DSH Local Build`; reload the browser after a rebuild. `npm run dev:published` remains available for the prebuilt CLI if needed.
 
 ### Known limitations of this installation
 

@@ -5,17 +5,17 @@ Standing instructions for AI agents working in `E:\Evelyn`. Keep changes small, 
 ## Layout
 
 - `PHASE.md` — the nine-phase programme. Work on one phase at a time; record what changed.
-- `deepseek-harness/` — upstream DeepSeek Harness checkout (separate git repository). The user manages this tree; do not restore files, change sparse-checkout, or otherwise modify it. Code directories are present; documentation and guidelines have been removed by the user.
+- `deepseek-harness/` — upstream DeepSeek Harness source checkout (separate git repository, own `node_modules` installed with pnpm). `npm run dev` at the workspace root runs its `dev:web` script with source watchers; edits under `apps/web/` or `packages/client/` trigger a Vite rebuild every few seconds. Do not change its git configuration or dependencies without telling the user.
 - `evelyn/` — the Evelyn workspace: module owners for phases 01–09, provider templates, verification scripts, tests, and local logs.
 - The generated codebase map was removed at the user's request. Recreate it with `git -C deepseek-harness ls-files` and `git -C deepseek-harness grep` when an index is needed.
 
 ## How to read the codebase
 
 1. Get the file inventory with `git -C deepseek-harness ls-files` and locate API paths with `git -C deepseek-harness grep -n '/api' HEAD -- packages`. Paths are relative to `deepseek-harness/`.
-2. Read the upstream README and architecture doc before changing anything under `packages/`. They are no longer in the local tree; use `git -C deepseek-harness show HEAD:README.md` and `git -C deepseek-harness show HEAD:docs/architecture.md`.
-3. DeepSeek Harness is an all-plugin Cordis system. Start from the owning package: `packages/<group>/<pkg>/README.md` if present, then `src/index.ts`. Find the owner with the `ctx.<name>` key in `docs/capability-seams.md` (read via `git show` when absent locally).
-4. Read source files in `deepseek-harness/` directly. If a tracked file is absent because the user removed it, read it with `git -C deepseek-harness show HEAD:<path>`; do not restore it.
-5. For HTTP entry points, look up the literal path in the map's endpoint table and jump to the listed `path:line` using `git show`. For browser-to-Host calls, use the Remote declaration table; those methods travel through `/api/remote.mux`.
+2. Read `deepseek-harness/README.md` and `deepseek-harness/docs/architecture.md` before changing anything under `packages/`.
+3. DeepSeek Harness is an all-plugin Cordis system. Start from the owning package: `packages/<group>/<pkg>/README.md`, then `src/index.ts`. Find the owner with the `ctx.<name>` key in `docs/capability-seams.md`.
+4. Read source files in `deepseek-harness/` directly. For UI work, `apps/web/src/main.ts` is the browser entry; client shell code lives under `packages/client/web/src/` and feature UI under `packages/client/ui-*/src/`.
+5. For HTTP entry points, use `git -C deepseek-harness grep -n '/api' HEAD -- packages`. Browser-to-Host calls are Remote methods marked `@Remote` / `@RemoteScope` and travel through `/api/remote.mux`.
 6. Follow the turn flow in `docs/agent-lifecycle.md` when changing agent behaviour. New behaviour belongs on a documented extension point, not in `agent-loop`.
 7. Follow the model boundary: every model-visible input must be reconstructable from the session log.
 
@@ -31,7 +31,7 @@ Standing instructions for AI agents working in `E:\Evelyn`. Keep changes small, 
 ## Quick reference
 
 ```sh
-npm run dev                 # launch DeepSeek Harness Web UI on 127.0.0.1:3080
+npm run dev                 # launch source dev server + watchers on 127.0.0.1:3080
 git -C deepseek-harness ls-files
 git -C deepseek-harness show HEAD:packages/core/agent-loop/src/index.ts
 npm test
