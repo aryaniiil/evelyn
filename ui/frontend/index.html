@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/assets/favicon.png" />
+    <title>Evelyn</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <img src="/assets/mark.png" alt="" class="mark" />
+      <span class="brand">Evelyn</span>
+      <span class="engine" id="engine">Codex SDK</span>
+    </header>
+    <main>
+      <section class="hero">
+        <img src="/assets/mark.png" alt="Evelyn" class="hero-mark" />
+        <h1>Into the Unknown</h1>
+        <p>Ask Evelyn to do something.</p>
+      </section>
+      <form id="composer" class="composer">
+        <textarea id="prompt" rows="3" placeholder="Describe a task…" required></textarea>
+        <div class="actions">
+          <span id="status" class="status">Ready</span>
+          <button type="submit">Send</button>
+        </div>
+      </form>
+      <section id="result" class="result" hidden></section>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

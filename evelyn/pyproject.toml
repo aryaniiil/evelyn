@@ -1,0 +1,13 @@
+[project]
+name = "evelyn-agent"
+version = "0.1.0"
+description = "Evelyn runtime built on the OpenAI Codex Python SDK"
+requires-python = ">=3.10"
+dependencies = [
+  "openai-codex>=0.163.0",
+  "fastapi>=0.141.0",
+  "uvicorn>=0.52.0",
+]
+
+[project.scripts]
+evelyn = "evelyn.cli:main"

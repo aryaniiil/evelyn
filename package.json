@@ -1,0 +1,13 @@
+{
+  "name": "evelyn-root",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Evelyn: Codex SDK agent with a Tauri UI.",
+  "scripts": {
+    "dev": "python -m uvicorn evelyn.server:app --host 127.0.0.1 --port 8787",
+    "dev:ui": "npm --prefix ui/frontend run dev",
+    "tauri:dev": "cargo tauri dev --manifest-path ui/src-tauri/Cargo.toml",
+    "test": "python -m pytest -q tests"
+  }
+}
