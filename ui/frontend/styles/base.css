@@ -17,17 +17,6 @@ button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 
-.material-symbols-outlined {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  line-height: 1 !important;
-  overflow: hidden;
-  white-space: nowrap;
-  vertical-align: middle;
-  font-size: 16px;
-}
-
 .font-display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.01em; }
 .font-title { font-weight: 600; letter-spacing: -0.02em; }
 .font-label { font-weight: 500; }

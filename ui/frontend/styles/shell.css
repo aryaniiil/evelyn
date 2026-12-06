@@ -16,34 +16,35 @@
 
 .sidebar-top { display: flex; flex-direction: column; min-height: 0; }
 
-.brand-row {
+.account-row {
   display: flex; align-items: center; gap: 8px;
-  height: 56px; padding: 0 16px;
-  border-bottom: 1px solid var(--graphite);
+  width: 100%; height: 56px; padding: 0 12px;
+  border: 0; border-bottom: 1px solid var(--graphite);
+  background: transparent; text-align: left;
 }
-.brand-row img { width: 20px; height: 20px; object-fit: contain; }
-.brand-row span { font-size: 14px; font-weight: 600; color: var(--white); }
-
-.sidebar-actions { display: grid; gap: 8px; padding: 16px; border-bottom: 1px solid var(--graphite); }
-
-.nav { display: flex; flex-direction: column; gap: 2px; padding: 8px; overflow-y: auto; }
-
-.sidebar-foot { padding: 16px; border-top: 1px solid var(--graphite); display: grid; gap: 6px; }
-.status-line { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; }
-.status-line .name { display: flex; align-items: center; gap: 8px; color: var(--ash); }
-.status-line .state { font-family: var(--font-mono); font-size: 10px; color: var(--iron); }
-.status-line .state.online { color: var(--bone); }
-
-.avatar-row { display: flex; align-items: center; gap: 8px; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--graphite); }
-.avatar {
+.account-row:hover { background: var(--surface-lift); }
+.account-row .avatar {
   width: 26px; height: 26px; border-radius: 999px;
-  border: 1px solid var(--graphite);
-  display: grid; place-items: center;
+  border: 1px solid var(--graphite); display: grid; place-items: center;
   font-size: 10px; font-weight: 600; color: var(--white); flex: none;
 }
-.avatar-copy { display: grid; min-width: 0; flex: 1; }
-.avatar-copy strong { font-size: 11px; font-weight: 500; color: var(--white); }
-.avatar-copy span { font-size: 11px; color: var(--iron); }
+.account-copy { display: grid; min-width: 0; flex: 1; line-height: 1.3; }
+.account-copy strong { font-size: 12px; font-weight: 500; color: var(--white); overflow: hidden; text-overflow: ellipsis; }
+.account-copy span { font-size: 10px; color: var(--iron); }
+.account-row .chevron { color: var(--iron); width: 14px; height: 14px; }
+
+.sidebar-search { padding: 12px 12px 8px; }
+
+.nav { display: flex; flex-direction: column; gap: 1px; padding: 4px 8px 12px; overflow-y: auto; }
+.nav-label {
+  padding: 14px 8px 6px;
+  font-family: var(--font-mono); font-size: 9px;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--iron);
+}
+
+.sidebar-foot { padding: 12px; border-top: 1px solid var(--graphite); display: grid; gap: 8px; }
+.foot-status { display: flex; align-items: center; gap: 6px; padding: 0 4px; }
+.foot-actions { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--graphite); padding-top: 8px; }
 
 .main { display: flex; flex-direction: column; min-width: 0; }
 

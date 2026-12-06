@@ -1,3 +1,7 @@
+svg { width: 16px; height: 16px; flex: none; }
+.nav-item svg, .button.icon svg, .chip svg { width: 15px; height: 15px; }
+.nav-item svg { color: currentColor; }
+
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   padding: 8px 14px; border-radius: var(--r-sm);
@@ -39,7 +43,7 @@
 
 .data-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--graphite); }
 .data-row .title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--bone); }
-.data-row .title .material-symbols-outlined { font-size: 16px; color: var(--ash); }
+.data-row .title svg { color: var(--ash); }
 .data-row .meta { color: var(--ash); font-size: 12px; margin-top: 3px; }
 .data-row .aside { text-align: right; flex: none; }
 
@@ -53,7 +57,7 @@
 }
 .chip:hover { color: var(--white); border-color: var(--white); }
 .chip.active { border-color: var(--white); color: var(--white); }
-.chip .material-symbols-outlined { font-size: 14px; }
+.chip svg { color: currentColor; }
 
 .table { width: 100%; border-collapse: collapse; }
 .table th { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--graphite); font-size: 11px; font-weight: 500; color: var(--iron); }

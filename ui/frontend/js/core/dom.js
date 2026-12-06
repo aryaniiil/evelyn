@@ -1,5 +1,7 @@
 /** Tiny DOM helper shared by all screens. */
 
+export { icon } from './icons.js'
+
 export function h(tag, attrs = {}, ...children) {
   const node = document.createElement(tag)
   for (const [key, value] of Object.entries(attrs ?? {})) {
@@ -17,10 +19,6 @@ export function h(tag, attrs = {}, ...children) {
     node.append(child instanceof Node ? child : document.createTextNode(String(child)))
   }
   return node
-}
-
-export function icon(name, className = '') {
-  return h('span', { class: `material-symbols-outlined ${className}`.trim(), 'aria-hidden': 'true', text: name })
 }
 
 export function clear(node) {

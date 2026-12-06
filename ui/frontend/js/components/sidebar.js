@@ -1,27 +1,45 @@
-/** Persistent left navigation rail. */
+/** Compact left rail: account, grouped navigation, minimal footer. */
 
 import { h, icon } from '../core/dom.js'
 import { SECTIONS, openView } from '../core/router.js'
 import { store } from '../core/store.js'
 
+const GROUPS = [
+  { title: 'Workspace', sections: ['home', 'chat', 'tasks', 'projects'] },
+  { title: 'Intelligence', sections: ['computer', 'files', 'memory', 'automations', 'research'] },
+  { title: 'System', sections: ['profile'] },
+]
+
 function navButton(section) {
-  const button = h('button', {
+  return h('button', {
     class: 'nav-item',
     type: 'button',
     dataset: { view: section.id },
     onClick: () => openView(section.id),
   }, icon(section.icon), h('span', { text: section.label }))
-  return button
 }
 
 export function createSidebar() {
   const nav = h('nav', { class: 'nav', 'aria-label': 'Primary' })
-  for (const section of SECTIONS) nav.append(navButton(section))
+
+  const newChat = h('button', {
+    class: 'nav-item',
+    type: 'button',
+    onClick: () => { store.threadId = null; openView('chat') },
+  }, icon('add'), h('span', { text: 'New conversation' }))
+  nav.append(newChat)
+
+  for (const group of GROUPS) {
+    nav.append(h('div', { class: 'nav-label', text: group.title }))
+    for (const id of group.sections) {
+      const section = SECTIONS.find((item) => item.id === id)
+      if (section) nav.append(navButton(section))
+    }
+  }
 
   const search = h('input', {
     type: 'search',
     placeholder: 'Search',
-    autocomplete: 'off',
     'aria-label': 'Search sections',
     onInput: () => {
       const query = search.value.trim().toLowerCase()
@@ -31,39 +49,35 @@ export function createSidebar() {
     },
   })
 
-  const profileName = h('strong', { text: store.profile.name })
+  const account = h('button', {
+    class: 'account-row',
+    type: 'button',
+    onClick: () => openView('profile'),
+  },
+    h('span', { class: 'avatar', text: initials(store.profile.name) }),
+    h('span', { class: 'account-copy' },
+      h('strong', { text: store.profile.name }),
+      h('span', { text: 'Personal workspace' }),
+    ),
+    icon('chevron_down', 'chevron'),
+  )
 
   return h('aside', { class: 'sidebar', id: 'sidebar' },
     h('div', { class: 'sidebar-top' },
-      h('div', { class: 'brand-row' },
-        h('img', { src: '/assets/mark.png', alt: '' }),
-        h('span', { text: 'Evelyn' }),
-      ),
-      h('div', { class: 'sidebar-actions' },
-        h('button', {
-          class: 'button primary',
-          type: 'button',
-          onClick: () => {
-            store.threadId = null
-            openView('chat')
-          },
-        }, icon('add'), h('span', { text: 'New conversation' })),
-        h('label', { class: 'search-field' }, icon('search'), search),
-      ),
+      account,
+      h('div', { class: 'sidebar-search' }, h('label', { class: 'search-field' }, icon('search'), search)),
       nav,
     ),
     h('div', { class: 'sidebar-foot' },
-      h('div', { class: 'status-line' },
-        h('div', { class: 'name' }, h('span', { class: 'status-dot', dataset: { status: 'local-dot' } }), h('span', { class: 'text-label', text: 'Local PC' })),
-        h('span', { class: 'state', dataset: { status: 'local-state' }, text: 'Connecting…' }),
+      h('div', { class: 'foot-status' },
+        h('span', { class: 'status-dot', dataset: { status: 'local-dot' } }),
+        h('span', { class: 'font-mono text-mono-sm', text: 'Local' }),
+        h('span', { class: 'font-mono text-mono-sm text-muted', text: '· Cloud standby' }),
       ),
-      h('div', { class: 'status-line' },
-        h('div', { class: 'name' }, icon('cloud_queue'), h('span', { class: 'text-label text-muted', text: 'Cloud' })),
-        h('span', { class: 'state text-muted', text: 'Standby' }),
-      ),
-      h('div', { class: 'avatar-row' },
-        h('div', { class: 'avatar', text: initials(store.profile.name) }),
-        h('div', { class: 'avatar-copy' }, profileName, h('span', { text: 'Personal workspace' })),
+      h('div', { class: 'foot-actions' },
+        h('button', { class: 'button icon', type: 'button', title: 'Help', onClick: () => openView('profile') }, icon('help')),
+        h('button', { class: 'button icon', type: 'button', title: 'Tips', onClick: () => openView('home') }, icon('lightbulb')),
+        h('button', { class: 'button icon', type: 'button', title: 'Status', onClick: () => openView('computer') }, icon('terminal')),
       ),
     ),
   )
