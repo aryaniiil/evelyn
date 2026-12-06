@@ -7,6 +7,7 @@ Standing instructions for AI agents working in `E:\Evelyn`. Keep changes small, 
 - `PHASE.md` — the nine-phase programme. Work on one phase at a time; record what changed.
 - `deepseek-harness/` — upstream DeepSeek Harness source checkout (separate git repository, own `node_modules` installed with pnpm). `npm run dev` at the workspace root runs its `dev:web` script with source watchers; edits under `apps/web/` or `packages/client/` trigger a Vite rebuild every few seconds. Do not change its git configuration or dependencies without telling the user.
 - `evelyn/` — the Evelyn workspace: module owners for phases 01–09, provider templates, verification scripts, tests, and local logs.
+- `brand/` — Evelyn logo/favicon artwork. Product UI is rebranded to Evelyn; `node scripts/rebrand.mjs` reapplies the string changes if upstream files are updated.
 - The generated codebase map was removed at the user's request. Recreate it with `git -C deepseek-harness ls-files` and `git -C deepseek-harness grep` when an index is needed.
 
 ## How to read the codebase
@@ -32,6 +33,7 @@ Standing instructions for AI agents working in `E:\Evelyn`. Keep changes small, 
 
 ```sh
 npm run dev                 # launch source dev server + watchers on 127.0.0.1:3080
+npm run dev:fast            # same, but skip the initial full build
 git -C deepseek-harness ls-files
 git -C deepseek-harness show HEAD:packages/core/agent-loop/src/index.ts
 npm test

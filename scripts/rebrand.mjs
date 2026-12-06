@@ -15,6 +15,7 @@ const replacements = [
   ['DSH 体验赠金', 'Evelyn 体验赠金'],
   ['定制 DSH', '定制 Evelyn'],
 ]
+const regexReplacements = [[/\bDSH\b/g, 'Evelyn']]
 
 let changed = 0
 let files = 0
@@ -32,6 +33,7 @@ function walk(path) {
     let text = readFileSync(full, 'utf8')
     let next = text
     for (const [from, to] of replacements) next = next.split(from).join(to)
+    for (const [from, to] of regexReplacements) next = next.replace(from, to)
     if (next !== text) {
       writeFileSync(full, next)
       files++
