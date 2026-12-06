@@ -8,26 +8,59 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <header class="topbar">
-      <img src="/assets/mark.png" alt="" class="mark" />
-      <span class="brand">Evelyn</span>
-      <span class="engine" id="engine">Codex SDK</span>
-    </header>
-    <main>
-      <section class="hero">
-        <img src="/assets/mark.png" alt="Evelyn" class="hero-mark" />
-        <h1>Into the Unknown</h1>
-        <p>Ask Evelyn to do something.</p>
-      </section>
-      <form id="composer" class="composer">
-        <textarea id="prompt" rows="3" placeholder="Describe a task…" required></textarea>
-        <div class="actions">
-          <span id="status" class="status">Ready</span>
-          <button type="submit">Send</button>
+    <div class="app">
+      <aside class="sidebar" id="sidebar">
+        <div class="brand-row">
+          <img src="/assets/mark.png" alt="" class="brand-mark" />
+          <span class="brand-name">Evelyn</span>
+          <button class="rail-toggle" id="rail-toggle" title="Toggle sidebar" aria-label="Toggle sidebar">☰</button>
         </div>
-      </form>
-      <section id="result" class="result" hidden></section>
-    </main>
+
+        <button class="new-conversation" id="new-conversation">
+          <span class="plus">＋</span> New conversation
+        </button>
+
+        <label class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input id="search" type="search" placeholder="Search" autocomplete="off" />
+        </label>
+
+        <nav class="nav" id="nav" aria-label="Evelyn sections"></nav>
+
+        <div class="sidebar-foot">
+          <div class="status-block">
+            <div class="status-row">
+              <span class="dot ok" id="local-dot"></span>
+              <span>Local PC</span>
+              <span class="status-label" id="local-status">Connecting…</span>
+            </div>
+            <div class="status-row">
+              <span class="dot idle" id="cloud-dot"></span>
+              <span>Cloud execution</span>
+              <span class="status-label" id="cloud-status">Not configured</span>
+            </div>
+          </div>
+          <button class="profile-button" id="profile-button">
+            <img src="/assets/mark.png" alt="" class="profile-mark" />
+            <span class="profile-copy">
+              <span class="profile-name" id="profile-name">You</span>
+              <span class="profile-sub">Profile &amp; settings</span>
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="main-header">
+          <div>
+            <h1 id="view-title">Home</h1>
+            <p id="view-subtitle">Overview</p>
+          </div>
+          <span class="engine" id="engine">Codex SDK</span>
+        </header>
+        <section class="content" id="content"></section>
+      </main>
+    </div>
     <script type="module" src="/app.js"></script>
   </body>
 </html>
