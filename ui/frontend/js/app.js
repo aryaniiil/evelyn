@@ -33,6 +33,7 @@ function render() {
   const screen = SCREENS[store.view] ?? home
   const host = document.querySelector('#screen-root')
   clear(host)
+  host.classList.toggle('chat-host', store.view === 'chat')
   host.append(screen())
   syncSidebar()
   syncTopbar()

@@ -49,6 +49,25 @@ svg { width: 16px; height: 16px; flex: none; }
 
 .section-group { display: grid; gap: 24px; }
 
+.home-screen { max-width: 760px; margin: 0; padding: 48px 40px 64px; }
+.home-heading { margin-bottom: 28px; }
+.home-heading h1 { margin: 8px 0 0; color: var(--white); }
+.shortcuts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; }
+.text-link {
+  padding: 0; border: 0; background: transparent;
+  font-size: 12px; color: var(--ash);
+}
+.text-link:hover { color: var(--white); }
+.home-section { margin-top: 40px; }
+.activity-row {
+  display: flex; align-items: baseline; gap: 16px;
+  padding: 12px 0; border-bottom: 1px solid var(--graphite);
+}
+.activity-row .index { color: var(--iron); width: 18px; flex: none; }
+.activity-copy { flex: 1; min-width: 0; }
+.activity-copy .title { font-size: 13px; color: var(--bone); }
+.activity-copy .meta { margin-top: 2px; font-size: 11px; color: var(--ash); }
+
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   display: inline-flex; align-items: center; gap: 5px;
@@ -66,21 +85,41 @@ svg { width: 16px; height: 16px; flex: none; }
 .table tbody tr:hover { background: var(--surface-lift); }
 
 .chat-layout { display: flex; width: 100%; height: 100%; min-height: 0; }
-.chat-center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.chat-thread { flex: 1; overflow: auto; padding: 24px 12px; display: grid; gap: 18px; align-content: start; }
+.chat-center { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100%; }
+.chat-header {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 56px; padding: 0 24px; border-bottom: 1px solid var(--graphite); flex: none;
+}
+.chat-thread { flex: 1; min-height: 0; overflow: auto; padding: 28px 32px; display: grid; gap: 24px; align-content: start; }
+.chat-empty { margin: auto; color: var(--iron); font-size: 13px; }
 .message { max-width: 680px; }
-.message .who { font-size: 11px; font-weight: 500; color: var(--iron); margin-bottom: 6px; }
-.message .body { padding: 14px 16px; border: 1px solid var(--graphite); border-radius: var(--r-card); background: var(--void); white-space: pre-wrap; font-size: 14px; color: var(--bone); }
-.message.user { margin-left: auto; }
-.message.user .body { border-color: var(--white); }
+.message.from-user { margin-left: auto; }
+.message .who { font-family: var(--font-mono); font-size: 10px; color: var(--iron); margin-bottom: 6px; }
+.message .body { white-space: pre-wrap; font-size: 14px; line-height: 1.6; color: var(--bone); }
+.message.from-user .body { padding: 12px 14px; border: 1px solid var(--graphite); border-radius: var(--r-sm); }
 .message.error .body { color: var(--ash); }
-.chat-form { padding: 8px 12px 20px; }
 
-.context-title { font-family: var(--font-mono); font-size: 10px; color: var(--iron); margin-bottom: 16px; }
-.context-block { padding: 14px 0; border-bottom: 1px solid var(--graphite); }
-.context-block h3 { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--white); }
+.chat-composer { flex: none; border-top: 1px solid var(--graphite); padding: 12px 24px 20px; }
+.chat-composer textarea { width: 100%; resize: none; border: 0; outline: 0; background: transparent; font-size: 14px; line-height: 1.5; }
+.chat-composer-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; }
+.chat-composer-foot .left { display: flex; align-items: center; gap: 8px; }
+
+.panel-title { font-family: var(--font-mono); font-size: 10px; color: var(--iron); margin-bottom: 12px; }
+.thread-new { width: 100%; justify-content: flex-start; margin-bottom: 12px; }
+.thread-list { display: grid; gap: 2px; }
+.thread-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 9px; border: 1px solid transparent; border-radius: var(--r-sm);
+  background: transparent; color: var(--ash); text-align: left;
+}
+.thread-item:hover { color: var(--white); }
+.thread-item.active { border-color: var(--graphite); color: var(--white); }
+.thread-item svg { width: 14px; height: 14px; }
+
+.context-block { padding: 12px 0; border-bottom: 1px solid var(--graphite); }
+.context-block h3 { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--white); }
 .context-block p { margin: 0; color: var(--ash); font-size: 12px; word-break: break-all; }
-.context-block p.path { color: var(--violet); }
+.context-block .path { color: var(--violet); font-family: var(--font-mono); font-size: 11px; }
 
 .field { display: grid; gap: 6px; margin-bottom: 16px; }
 .field label { font-size: 12px; color: var(--ash); }
