@@ -22,6 +22,7 @@ __pycache__/
 
 # Tauri build output
 ui/src-tauri/target/
+ui/src-tauri/gen/
 
 # Editor/OS noise
 .DS_Store
