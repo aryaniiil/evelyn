@@ -102,7 +102,16 @@ Results are written to `logs/environment.json`, `logs/packages.json`, and `logs/
 | `dsh --profile web --patch ./config/providers.example.yml --dump-config` | Pass — overlay applies cleanly: DeepSeek key ref, two pi-ai routes with cache settings, default model selection |
 | Installed capability packages | 328 `@deepseek-ai` packages: computer-use 3, shell 20, jobs 11, LLM 11; browser-use 0 and SSH 0 in the published CLI |
 | `npm test` | Pass — 4 foundation tests |
+| Web UI run (`dsh web --no-open`) | Pass — server listened on `127.0.0.1:3080`, token-authenticated page returned HTTP 200 (`title=DeepSeek Harness`), then stopped |
 | Live API turn (`DEEPSEEK_API_KEY`) | Skipped — placeholder-only credential policy |
+
+### Codebase map and checkout cleanup
+
+A generated codebase map was produced (25,279 tracked files, 103 API path literals, 73 Remote declarations) and then removed at the user's request. Use `git -C deepseek-harness ls-files` and `git -C deepseek-harness grep` to recreate an index when needed.
+
+The upstream checkout is user-managed: code directories are present, while documentation, guidelines, and build-meta files have been removed locally by the user. Do not restore those files; read them from git with `git -C deepseek-harness show HEAD:<path>` when needed. Root `AGENTS.md` explains the reading order and rules.
+
+`npm run dev` at `E:\Evelyn` launches the installed DeepSeek Harness Web UI at `http://127.0.0.1:3080` with `--no-open`. Verified: token-authenticated request returned HTTP 200 and `<title>DeepSeek Harness</title>`. `npm run dev:source` is reserved for a source build and requires Node ≥24.22.3 plus pnpm 11.28.5, which are not installed here.
 
 ### Known limitations of this installation
 

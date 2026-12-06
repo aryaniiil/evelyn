@@ -1,5 +1,5 @@
 # Upstream reference checkout (its own git repository)
-deepseek-harness/
+# deepseek-harness/
 
 # Workspace runtime artefacts
 evelyn/node_modules/

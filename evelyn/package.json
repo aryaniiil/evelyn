@@ -8,6 +8,7 @@
     "node": ">=24.9.0"
   },
   "scripts": {
+    "dev": "node node_modules/@deepseek-ai/dsh/lib/bin.js web --no-open",
     "verify:env": "node scripts/verify-environment.mjs",
     "inspect:packages": "node scripts/inspect-packages.mjs",
     "smoke:dsh": "node scripts/smoke-test.mjs",
