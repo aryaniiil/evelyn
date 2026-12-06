@@ -14,6 +14,7 @@ test('workspace has the phase 0 scaffold', () => {
     'config/providers.example.yml',
     'docs/phase-0-foundation.md',
     'scripts/verify-environment.mjs',
+    'scripts/inspect-packages.mjs',
     'scripts/smoke-test.mjs',
     'logs/.gitkeep',
     '../deepseek-harness/docs/architecture.md',

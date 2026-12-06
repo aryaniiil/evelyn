@@ -1,7 +1,7 @@
 # Phase 0 — Foundation: implementation record
 
 Status: foundation scaffolding complete; installation and smoke verification recorded below.
-Upstream reference: `deepseek-ai/deepseek-harness` (MIT, TypeScript) checked out at `E:\Evelyn\deepseek-harness` as a sparse, blobless `master` checkout (commit recorded in that directory).
+Upstream reference: `deepseek-ai/deepseek-harness` (MIT, TypeScript) checked out at `E:\Evelyn\deepseek-harness` as a sparse, blobless `master` checkout at commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8` (2026-12-05). Recreate with `git clone --filter=blob:none --no-checkout --depth 1 https://github.com/deepseek-ai/deepseek-harness.git`, then set `.git/info/sparse-checkout` to the root/docs/package-manifest patterns used here and check out `master`.
 Workspace: `E:\Evelyn\evelyn` (git repository, branch `develop`).
 
 ## What was done
@@ -85,15 +85,26 @@ Run from `E:\Evelyn\evelyn`:
 
 ```sh
 npm run verify:env
+npm run inspect:packages
 npm run smoke:dsh
 npm test
 ```
 
-Results are written to `logs/environment.json` and `logs/smoke.json`; a summary is appended here after each run.
+Results are written to `logs/environment.json`, `logs/packages.json`, and `logs/smoke.json`; a summary is recorded here after the run.
 
 | Check | Result |
 |---|---|
 | Node ≥ 24.9 | Pass — Node v24.18.0 |
-| `@deepseek-ai/dsh` installed | Pending smoke run |
-| `dsh --version` / `dsh --help` | Pending smoke run |
+| `@deepseek-ai/dsh` installed | Pass — `0.2.2-rc.5`, Node engine `>=24.9.0` |
+| `dsh --version` | Pass — prints `0.2.2-rc.5` |
+| `dsh --help` | Pass — profiles `web`, `headless`, `sdk`, `acp`; `--patch` and `--dump-config` available |
+| `dsh --profile web --dump-config` | Pass — composed tree boots on paper: `dsh-base` + `dsh-web-app`, DeepSeek official and pi-ai adapters, sandbox/approval, jobs, session persistence, tools |
+| Installed capability packages | 328 `@deepseek-ai` packages: computer-use 3, shell 20, jobs 11, LLM 11; browser-use 0 and SSH 0 in the published CLI |
+| `npm test` | Pass — 4 foundation tests |
 | Live API turn (`DEEPSEEK_API_KEY`) | Skipped — placeholder-only credential policy |
+
+### Known limitations of this installation
+
+- `npm install` reported blocked install scripts for `koffi`, `node-pty`, `protobufjs`, and `@deepseek-ai/dsh-subprocess-local` (npm 11 allow-scripts policy). The CLI, help, and config dump work without them, but native PTY/subprocess helpers may need `npm approve-scripts --allow-scripts-pending` before Phase 2 terminal work.
+- The published CLI does not include the experimental browser-use drivers (`playwright-mcp`, `chrome-devtools-mcp`, `stagehand`) or SSH providers; those exist only in the source repository and must be installed as out-of-tree plugins when phases 02 and 06 need them.
+- No live model request was made: no API key was supplied, and no credential is stored in the workspace. Set `DEEPSEEK_API_KEY` in the environment for a live headless turn.

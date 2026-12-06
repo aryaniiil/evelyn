@@ -39,4 +39,5 @@
   config:
     provider: deepseek-official
     # Choose a model id advertised by the mounted adapter's catalog.
-    model: deepseek-v4-flash
+    # `deepseek-flash` is the default in the installed web profile.
+    model: deepseek-flash

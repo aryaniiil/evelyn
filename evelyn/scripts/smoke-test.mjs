@@ -33,7 +33,13 @@ function run(entry, args, timeoutMs = 120_000) {
   }
 }
 
-const report = { ranAt: new Date().toISOString(), checks: [], liveTurn: 'skipped: no credential provided by this script' }
+const report = {
+  ranAt: new Date().toISOString(),
+  checks: [],
+  liveTurn: process.env.DEEPSEEK_API_KEY
+    ? 'pending'
+    : 'skipped: DEEPSEEK_API_KEY is not set',
+}
 
 if (!existsSync(pkgDir)) {
   report.error = 'dsh is not installed; run npm install first'
@@ -44,6 +50,9 @@ if (!existsSync(pkgDir)) {
     report.checks.push(run(entry, ['--version'], 30_000))
     report.checks.push(run(entry, ['--help'], 30_000))
     report.checks.push(run(entry, ['--profile', 'web', '--dump-config'], 120_000))
+    if (process.env.DEEPSEEK_API_KEY) {
+      report.liveTurn = run(entry, ['headless', 'Reply with the single word OK.'], 180_000)
+    }
   } catch (error) {
     report.error = error instanceof Error ? error.message : String(error)
   }
@@ -58,9 +67,18 @@ for (const check of report.checks) {
     console.log(check.stderr || check.stdout || check.error || 'no output')
   }
 }
+if (typeof report.liveTurn === 'object') {
+  console.log(`${report.liveTurn.ok ? 'ok  ' : 'FAIL'} dsh headless live turn`)
+  if (!report.liveTurn.ok) {
+    console.log(report.liveTurn.stderr || report.liveTurn.stdout || report.liveTurn.error || 'no output')
+  }
+} else {
+  console.log(`skip dsh headless live turn: ${report.liveTurn}`)
+}
+
 if (report.error) {
   console.error(report.error)
   process.exitCode = 1
-} else if (report.checks.some(c => !c.ok)) {
+} else if (report.checks.some(c => !c.ok) || (typeof report.liveTurn === 'object' && !report.liveTurn.ok)) {
   process.exitCode = 1
 }

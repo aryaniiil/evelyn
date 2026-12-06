@@ -16,6 +16,7 @@ Foundation for the Evelyn autonomous agent, built on [DeepSeek Harness](https://
 ```sh
 npm install
 npm run verify:env
+npm run inspect:packages
 npm run smoke:dsh
 npm test
 ```
