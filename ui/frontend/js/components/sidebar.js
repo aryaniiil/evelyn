@@ -2,7 +2,7 @@
 
 import { h, icon } from '../core/dom.js'
 import { SECTIONS, openView } from '../core/router.js'
-import { store, applyTheme, savePreferences } from '../core/store.js'
+import { store } from '../core/store.js'
 
 function navButton(section) {
   const button = h('button', {
@@ -31,22 +31,9 @@ export function createSidebar() {
     },
   })
 
-  const themeButton = h('button', {
-    class: 'button icon',
-    type: 'button',
-    title: 'Toggle theme',
-    'aria-label': 'Toggle theme',
-    onClick: () => {
-      store.theme = store.theme === 'dark' ? 'light' : 'dark'
-      applyTheme()
-      savePreferences()
-      themeButton.firstChild.textContent = store.theme === 'dark' ? 'light_mode' : 'dark_mode'
-    },
-  }, icon(store.theme === 'dark' ? 'light_mode' : 'dark_mode'))
-
   const profileName = h('strong', { text: store.profile.name })
 
-  return h('aside', { class: 'sidebar glass', id: 'sidebar' },
+  return h('aside', { class: 'sidebar', id: 'sidebar' },
     h('div', { class: 'sidebar-top' },
       h('div', { class: 'brand-row' },
         h('img', { src: '/assets/mark.png', alt: '' }),
@@ -67,7 +54,7 @@ export function createSidebar() {
     ),
     h('div', { class: 'sidebar-foot' },
       h('div', { class: 'status-line' },
-        h('div', { class: 'name' }, icon('laptop_mac'), h('span', { class: 'text-label', text: 'Local PC' })),
+        h('div', { class: 'name' }, h('span', { class: 'status-dot', dataset: { status: 'local-dot' } }), h('span', { class: 'text-label', text: 'Local PC' })),
         h('span', { class: 'state', dataset: { status: 'local-state' }, text: 'Connecting…' }),
       ),
       h('div', { class: 'status-line' },
@@ -77,7 +64,6 @@ export function createSidebar() {
       h('div', { class: 'avatar-row' },
         h('div', { class: 'avatar', text: initials(store.profile.name) }),
         h('div', { class: 'avatar-copy' }, profileName, h('span', { text: 'Personal workspace' })),
-        themeButton,
       ),
     ),
   )

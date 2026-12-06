@@ -20,6 +20,7 @@ import profile from './screens/profile.js'
 
 const SCREENS = { home, chat, tasks, projects, computer, files, memory, automations, research, profile }
 
+store.theme = 'dark'
 applyTheme()
 
 const root = document.querySelector('#app')

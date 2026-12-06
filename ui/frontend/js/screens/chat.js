@@ -79,5 +79,6 @@ function message(who, text, user, error = false) {
 }
 
 function context(title, value) {
-  return h('div', { class: 'context-block' }, h('h3', { text: title }), h('p', { class: 'font-mono text-mono-sm', text: value }))
+  const accent = ['Workspace', 'Thread', 'Model'].includes(title)
+  return h('div', { class: 'context-block' }, h('h3', { text: title }), h('p', { class: `font-mono text-mono-sm${accent ? ' path' : ''}`, text: value }))
 }

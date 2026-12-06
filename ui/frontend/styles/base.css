@@ -1,27 +1,16 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif&family=JetBrains+Mono:wght@400;500&display=swap');
 
 * { box-sizing: border-box; }
 
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
-  color: var(--text);
-  font-family: Geist, Inter, system-ui, sans-serif;
-  font-size: 13px;
-  line-height: 1.5;
+  background: var(--void);
+  color: var(--bone);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.43;
   -webkit-font-smoothing: antialiased;
-}
-
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(760px 420px at 88% -8%, rgba(124, 58, 237, 0.14), transparent 70%),
-    radial-gradient(620px 380px at -6% 104%, rgba(56, 189, 248, 0.09), transparent 72%);
 }
 
 button, input, textarea { font: inherit; color: inherit; }
@@ -35,28 +24,27 @@ a { color: inherit; text-decoration: none; }
   line-height: 1 !important;
   overflow: hidden;
   white-space: nowrap;
-  direction: ltr;
   vertical-align: middle;
-  font-size: 17px;
+  font-size: 16px;
 }
 
-.font-display { font-weight: 600; letter-spacing: -0.035em; }
-.font-title { font-weight: 600; letter-spacing: -0.015em; }
+.font-display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.01em; }
+.font-title { font-weight: 600; letter-spacing: -0.02em; }
 .font-label { font-weight: 500; }
-.font-mono { font-family: 'Geist Mono', ui-monospace, monospace; }
+.font-mono { font-family: var(--font-mono); }
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
-.text-display { font-size: 26px; line-height: 1.2; }
-.text-headline { font-size: 20px; line-height: 1.25; }
+.text-display { font-size: 32px; line-height: 1.1; }
+.text-headline { font-size: 20px; line-height: 1.2; }
 .text-title { font-size: 14px; line-height: 20px; }
-.text-body { font-size: 13px; line-height: 20px; }
+.text-body { font-size: 14px; line-height: 21px; }
 .text-body-sm { font-size: 12px; line-height: 18px; }
-.text-label { font-size: 12px; line-height: 18px; }
+.text-label { font-size: 13px; line-height: 18px; }
 .text-mono-sm { font-size: 11px; line-height: 16px; }
-.text-muted { color: var(--muted); }
+.text-muted { color: var(--ash); }
+.text-violet { color: var(--violet); }
 
-::selection { background: var(--accent-soft); }
-
+::selection { background: var(--violet); color: var(--void); }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--graphite); border-radius: 999px; }
+::-webkit-scrollbar-track { background: var(--void); }

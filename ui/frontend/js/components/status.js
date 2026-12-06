@@ -13,8 +13,7 @@ export async function refreshStatus() {
     online = false
   }
   for (const dot of document.querySelectorAll('[data-status="local-dot"]')) {
-    dot.className = `material-symbols-outlined ${online ? '' : 'text-muted'}`.trim()
-    dot.textContent = online ? 'check_circle' : 'error'
+    dot.className = `status-dot ${online ? 'online' : 'offline'}`
   }
   for (const label of document.querySelectorAll('[data-status="local-state"]')) {
     label.textContent = online ? 'Local' : 'Offline'

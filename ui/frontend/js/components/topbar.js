@@ -5,7 +5,7 @@ import { currentSection } from '../core/router.js'
 
 export function createTopbar() {
   const crumb = h('span', { class: 'text-label text-muted', text: 'Home' })
-  return h('header', { class: 'topbar glass', id: 'topbar' },
+  return h('header', { class: 'topbar', id: 'topbar' },
     h('div', { class: 'topbar-left' }, icon('chevron_right'), crumb),
     h('div', { class: 'topbar-right' },
       h('div', { class: 'topbar-left' }, icon('terminal'), h('span', { class: 'font-mono text-mono-sm', dataset: { status: 'local-state' }, text: 'Local' })),
