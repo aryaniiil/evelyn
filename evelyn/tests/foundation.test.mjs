@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,10 +18,16 @@ test('workspace has the phase 0 scaffold', () => {
     'scripts/inspect-packages.mjs',
     'scripts/smoke-test.mjs',
     'logs/.gitkeep',
-    '../deepseek-harness/docs/architecture.md',
   ]) {
     assert.equal(existsSync(join(root, p)), true, `missing ${p}`)
   }
+})
+
+test('upstream checkout exposes code and tracked architecture doc', () => {
+  const checkout = join(root, '..', 'deepseek-harness')
+  assert.equal(existsSync(join(checkout, 'apps', 'cli', 'src', 'bin.ts')), true)
+  const output = execFileSync('git', ['-C', checkout, 'cat-file', '-e', 'HEAD:docs/architecture.md'], { encoding: 'utf8' })
+  assert.equal(output, '')
 })
 
 test('module owners cover every phase', () => {
