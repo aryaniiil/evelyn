@@ -46,7 +46,7 @@ export function createSidebar() {
 
   const profileName = h('strong', { text: store.profile.name })
 
-  return h('aside', { class: 'sidebar', id: 'sidebar' },
+  return h('aside', { class: 'sidebar glass', id: 'sidebar' },
     h('div', { class: 'sidebar-top' },
       h('div', { class: 'brand-row' },
         h('img', { src: '/assets/mark.png', alt: '' }),
