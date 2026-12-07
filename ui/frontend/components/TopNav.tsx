@@ -64,9 +64,12 @@ export default function TopNav({
         <Plus className="h-4 w-4" />
       </button>
 
-      <button onClick={onProfile} title={profileName} aria-label="Profile" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 text-[11px] font-semibold text-white hover:bg-white/10">
-        {profileName.slice(0, 2).toUpperCase()}
-      </button>
+      <div className="relative shrink-0">
+        <button onClick={onProfile} title={profileName} aria-label="Profile" className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-[11px] font-semibold text-white hover:bg-white/10">
+          {profileName.slice(0, 2).toUpperCase()}
+        </button>
+        <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-[#0d0d0f] bg-[#3ad389]" />
+      </div>
     </header>
   )
 }
