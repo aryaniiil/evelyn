@@ -106,14 +106,13 @@ export default function RuixenMoonChat({
         <div className="absolute left-1/2 top-[70%] h-[520px] w-[980px] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(120,140,255,0.35),transparent_72%)] blur-[80px]" />
       </div>
 
-      <div className="relative flex-1 w-full flex flex-col items-center justify-center px-6">
+      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center px-6 pb-10 pt-[11vh]">
         <div className="text-center">
           <h1 className="text-5xl font-semibold tracking-tight text-white drop-shadow-sm">{title}</h1>
           <p className="mt-3 text-[15px] text-neutral-300">{subtitle}</p>
         </div>
-      </div>
 
-      <div className="relative z-10 w-full max-w-3xl px-6 pb-4">
+        <div className="mt-7 w-full">
         <div className="relative bg-black/60 backdrop-blur-md rounded-xl border border-white/10">
           <Textarea
             ref={textareaRef}
@@ -158,10 +157,11 @@ export default function RuixenMoonChat({
           </div>
         </div>
 
-        <div className="flex items-center justify-center flex-wrap gap-3 mt-6">
-          {quickActions.map((action) => (
-            <QuickAction key={action.label} icon={action.icon} label={action.label} onClick={action.onClick} />
-          ))}
+          <div className="flex items-center justify-center flex-wrap gap-3 mt-5">
+            {quickActions.map((action) => (
+              <QuickAction key={action.label} icon={action.icon} label={action.label} onClick={action.onClick} />
+            ))}
+          </div>
         </div>
       </div>
     </div>

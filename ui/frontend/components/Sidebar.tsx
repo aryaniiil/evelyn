@@ -31,9 +31,7 @@ export default function Sidebar({
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col overflow-hidden bg-[#0d0d0f]">
       <div className="flex h-14 items-center px-4">
-        <div className="grid h-9 w-9 place-items-center rounded-xl bg-white/5">
-          <img src="/assets/mark.png" alt="Evelyn" className="h-5 w-5 object-contain" />
-        </div>
+        <img src="/assets/wordmark.png" alt="Evelyn" className="h-6 w-auto object-contain invert" />
       </div>
 
       <div className="px-3 pb-2">

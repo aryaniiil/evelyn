@@ -25,12 +25,10 @@ export default function TopNav({
   const visible = items.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase()))
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/5 bg-[#0d0d0f] px-4">
-      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/5">
-        <img src="/assets/mark.png" alt="Evelyn" className="h-5 w-5 object-contain" />
-      </div>
+      <img src="/assets/wordmark.png" alt="Evelyn" className="h-7 w-auto shrink-0 object-contain invert" />
       <div className="h-5 w-px bg-white/10" />
 
-      <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+      <nav className="ml-auto flex min-w-0 items-center gap-1 overflow-x-auto">
         {visible.map((item) => (
           <button
             key={item.id}
