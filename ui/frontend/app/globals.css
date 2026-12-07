@@ -1,0 +1,34 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+:root {
+  --void: #000000;
+  --rail: #0d0d0f;
+  --main: #121214;
+  --panel: #18181b;
+  --raised: #202024;
+  --hover: #26262b;
+  --white: #ffffff;
+  --bone: #f0f0f0;
+  --ash: #a1a4a5;
+  --iron: #6e727a;
+  --violet: #9281f7;
+  --green: #3ad389;
+
+  --font-ui: 'Inter', system-ui, sans-serif;
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--void);
+  color: var(--bone);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, textarea, input { font-family: inherit; }
+::selection { background: var(--violet); color: var(--void); }

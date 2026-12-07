@@ -1,0 +1,87 @@
+import { Search, ChevronDown } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
+
+export interface NavItem {
+  id: string
+  label: string
+  icon: ReactNode
+}
+
+interface SidebarProps {
+  items: NavItem[]
+  groups: { title: string; ids: string[] }[]
+  current: string
+  onNavigate: (id: string) => void
+  onNew: () => void
+  profileName: string
+  onProfile: () => void
+  query: string
+  onQuery: (value: string) => void
+}
+
+export default function Sidebar({
+  items, groups, current, onNavigate, onNew, profileName, onProfile, query, onQuery,
+}: SidebarProps) {
+  const visible = (id: string) => {
+    const item = items.find((i) => i.id === id)
+    return !query.trim() || item?.label.toLowerCase().includes(query.trim().toLowerCase())
+  }
+
+  return (
+    <aside className="flex h-full w-60 shrink-0 flex-col overflow-hidden bg-[#0d0d0f]">
+      <button onClick={onProfile} className="flex h-14 items-center gap-2 px-3 text-left hover:bg-[#26262b]">
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-[#202024] text-[10px] font-semibold text-white">
+          {profileName.slice(0, 2).toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[12px] text-white">{profileName}</span>
+          <span className="block text-[10px] text-[#6e727a]">Personal workspace</span>
+        </span>
+        <ChevronDown className="h-3 w-3 text-[#6e727a]" />
+      </button>
+
+      <div className="px-3 pb-2">
+        <label className="flex h-8 items-center gap-2 rounded-lg bg-[#18181b] px-2.5">
+          <Search className="h-3.5 w-3.5 text-[#6e727a]" />
+          <input
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            placeholder="Search"
+            className="min-w-0 flex-1 bg-transparent text-[12px] text-white outline-none placeholder:text-[#6e727a]"
+          />
+        </label>
+      </div>
+
+      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        <button
+          onClick={onNew}
+          className="mb-2 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] text-[#a1a4a5] hover:bg-[#202024] hover:text-white"
+        >
+          <span className="text-base leading-none">+</span> New conversation
+        </button>
+        {groups.map((group) => (
+          <div key={group.title}>
+            <p className="px-2.5 pb-1 pt-3 font-mono text-[9px] uppercase tracking-wider text-[#6e727a]">{group.title}</p>
+            {group.ids.filter(visible).map((id) => {
+              const item = items.find((i) => i.id === id)!
+              return (
+                <button
+                  key={id}
+                  onClick={() => onNavigate(id)}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] transition-colors',
+                    current === id ? 'bg-[#202024] text-white' : 'text-[#a1a4a5] hover:bg-[#202024] hover:text-white',
+                  )}
+                >
+                  {item.icon}
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </nav>
+    </aside>
+  )
+}

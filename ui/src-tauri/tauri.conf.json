@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "identifier": "com.evelyn.app",
   "build": {
-    "frontendDist": "../frontend"
+    "frontendDist": "../frontend/out",
+    "devUrl": "http://localhost:3000"
   },
   "app": {
     "windows": [

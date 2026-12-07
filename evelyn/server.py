@@ -15,7 +15,9 @@ from pydantic import BaseModel
 from .agent import EvelynAgent
 
 ROOT = Path(__file__).resolve().parent.parent
-FRONTEND = ROOT / "ui" / "frontend"
+FRONTEND = ROOT / "ui" / "frontend" / "out"
+if not FRONTEND.is_dir():
+    FRONTEND = ROOT / "ui" / "frontend"
 
 
 @asynccontextmanager

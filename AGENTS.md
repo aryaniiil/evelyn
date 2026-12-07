@@ -6,7 +6,7 @@ Evelyn is built on the **OpenAI Codex Python SDK** with a Tauri desktop UI. Deep
 
 - `PHASE.md` — original nine-phase programme; treat it as a roadmap, not a description of the current runtime.
 - `evelyn/` — Python package: Codex agent wrapper, HTTP API, CLI.
-- `ui/` — Tauri application (`ui/src-tauri/`) and web frontend (`ui/frontend/`). Each screen is a separate module in `js/screens/`; shared chrome is in `js/components/`, core helpers in `js/core/`, and styles are split into `styles/tokens.css`, `base.css`, `shell.css`, and `components.css`. Visual direction is Gemini-like layered darks: pure black outer canvas, distinct charcoal tones for rail/workspace/panels, separation by surface tone rather than bright hairlines, Inter + monospace, soft rounded panels, one violet accent reserved for developer identifiers. No gradients, glows, shadows, or theme switcher. `inspiration/resend-style-reference.md` remains a typography reference.
+- `ui/` — Tauri application (`ui/src-tauri/`) and a **Next.js 15 + React 19 + TypeScript + Tailwind v4 + shadcn** frontend at `ui/frontend/`. App Router lives in `app/`; shadcn primitives in `components/ui/`; app components in `components/`; screens in `screens/`; helpers and API client in `lib/`. The old vanilla UI is preserved in `ui/frontend/legacy/` and is not served. Chat uses the Ruixen Moon composer with a top navbar and left chat history. `npm run build:ui` exports a static site to `ui/frontend/out/`, which the Python API and Tauri serve.
 - `design.md` — current UI design reference: tokens, shell, components, screens, and interaction rules.
 - `brand/` — Evelyn logo/favicon artwork used by the UI.
 - `.env.example` — environment variables; copy to `.env` and never commit real credentials.

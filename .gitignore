@@ -13,6 +13,7 @@ evelyn/.env.*
 evelyn/logs/*
 !evelyn/logs/.gitkeep
 *.log
+*.tsbuildinfo
 
 # Python
 __pycache__/
@@ -23,6 +24,10 @@ __pycache__/
 # Tauri build output
 ui/src-tauri/target/
 ui/src-tauri/gen/
+
+# Next.js build output
+ui/frontend/.next/
+ui/frontend/out/
 
 # Editor/OS noise
 .DS_Store

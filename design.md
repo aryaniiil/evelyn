@@ -179,3 +179,38 @@ Fields for Name, Email, Workspace. Save changes persists locally.
 - Do not wrap every section in a card. Tone and spacing define hierarchy.
 - Keep every screen in its own file under `ui/frontend/js/screens/`.
 - Keep icons inline SVG; never load an icon font.
+
+## Next.js + shadcn setup
+
+The site is a Next.js 15 App Router project at `ui/frontend/` with React 19, TypeScript, Tailwind CSS v4, and shadcn. The old vanilla UI is retained under `ui/frontend/legacy/` for reference only.
+
+If recreating from scratch:
+
+```bash
+npx create-next-app@latest ui/frontend --typescript --tailwind --app --eslint --no-src-dir
+cd ui/frontend
+npx shadcn@latest init
+npx shadcn@latest add button textarea
+npm install lucide-react @radix-ui/react-slot class-variance-authority clsx tailwind-merge
+```
+
+`components.json` sets the shadcn defaults:
+
+- Components: `@/components/ui` → `components/ui/`
+- Utilities: `@/lib/utils` → `lib/utils.ts`
+- Global styles: `app/globals.css`
+
+**Why `/components/ui` matters:** the shadcn CLI writes generated primitives there and imports resolve through the `@/components/ui` alias. Putting components elsewhere breaks CLI updates and imports. Keep hand-written app components in `components/` and screens in `screens/`; only shadcn primitives go in `components/ui/`.
+
+`next.config.ts` uses `output: 'export'`, so `npm run build:ui` produces `ui/frontend/out/`. Both the Python API static mount and Tauri `frontendDist` point there.
+
+## Chat screen (current)
+
+Chat is the one screen with a different shell:
+
+- The left rail disappears; its **account, global navigation, search, and New chat** move into a horizontal top navbar (`TopNav.tsx`).
+- A dedicated **left history panel** (`HistoryPanel.tsx`) lists threads from the API and supports selecting or creating a thread.
+- The center uses the Ruixen Moon composer (`components/ui/ruixen-moon-chat.tsx`) when the thread has no messages: centered title, glass input with auto-resize, attach/send controls, and quick-action pills over a dark Unsplash image.
+- Once a message exists, the center switches to `ChatTranscript.tsx`: scrollable messages with a pinned composer.
+- Quick actions and the command box call the same `send` flow in `components/App.tsx`, which creates a thread if needed and runs the turn through the local API.
+- Icons are Lucide React components; no icon font.
