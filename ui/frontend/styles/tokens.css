@@ -1,7 +1,17 @@
 :root {
   color-scheme: dark;
+
+  /* Layered darks: separation comes from tone, not bright borders. */
   --void: #000000;
-  --graphite: #292d30;
+  --surface-rail: #0d0d0f;
+  --surface-main: #121214;
+  --surface-panel: #18181b;
+  --surface-raised: #202024;
+  --surface-hover: #26262b;
+
+  --line: rgba(255, 255, 255, 0.045);
+  --line-soft: rgba(255, 255, 255, 0.025);
+
   --white: #ffffff;
   --bone: #f0f0f0;
   --ash: #a1a4a5;
@@ -11,14 +21,14 @@
   --violet: #9281f7;
   --green: #3ad389;
   --blue: #70b8ff;
-  --surface-lift: #0b0e14;
 
   --font-ui: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: 'Instrument Serif', Georgia, serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --r-sm: 6px;
+  --r-sm: 8px;
   --r-card: 16px;
+  --r-lg: 20px;
 
   --s-1: 4px;
   --s-2: 8px;

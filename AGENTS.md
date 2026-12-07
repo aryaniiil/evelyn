@@ -6,7 +6,7 @@ Evelyn is built on the **OpenAI Codex Python SDK** with a Tauri desktop UI. Deep
 
 - `PHASE.md` — original nine-phase programme; treat it as a roadmap, not a description of the current runtime.
 - `evelyn/` — Python package: Codex agent wrapper, HTTP API, CLI.
-- `ui/` — Tauri application (`ui/src-tauri/`) and web frontend (`ui/frontend/`). Each screen is a separate module in `js/screens/`; shared chrome is in `js/components/`, core helpers in `js/core/`, and styles are split into `styles/tokens.css`, `base.css`, `shell.css`, and `components.css`. Visual direction follows `inspiration/resend-style-reference.md`: pure black canvas, graphite hairline borders, Inter + monospace, ghost buttons, one violet accent reserved for developer identifiers. No gradients, glows, shadows, or theme switcher.
+- `ui/` — Tauri application (`ui/src-tauri/`) and web frontend (`ui/frontend/`). Each screen is a separate module in `js/screens/`; shared chrome is in `js/components/`, core helpers in `js/core/`, and styles are split into `styles/tokens.css`, `base.css`, `shell.css`, and `components.css`. Visual direction is Gemini-like layered darks: pure black outer canvas, distinct charcoal tones for rail/workspace/panels, separation by surface tone rather than bright hairlines, Inter + monospace, soft rounded panels, one violet accent reserved for developer identifiers. No gradients, glows, shadows, or theme switcher. `inspiration/resend-style-reference.md` remains a typography reference.
 - `brand/` — Evelyn logo/favicon artwork used by the UI.
 - `.env.example` — environment variables; copy to `.env` and never commit real credentials.
 
