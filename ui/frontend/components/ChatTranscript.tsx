@@ -29,16 +29,16 @@ export default function ChatTranscript({ messages, busy, onSend }: ChatTranscrip
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#121214]">
+    <div className="screen-enter flex h-full min-h-0 flex-col bg-[#121214]">
       <div className="flex-1 space-y-6 overflow-y-auto px-8 py-6">
         {messages.map((message, index) => (
           <div key={index} className={cn('max-w-[680px]', message.role === 'user' && 'ml-auto')}>
-            <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-[#6e727a]">
+            <p className="mb-1 font-mono text-[11px] uppercase tracking-wider text-[#6e727a]">
               {message.role === 'user' ? 'You' : 'Evelyn'}
             </p>
             <div
               className={cn(
-                'whitespace-pre-wrap text-[14px] leading-relaxed text-[#f0f0f0]',
+                'whitespace-pre-wrap text-[15px] leading-relaxed text-[#f0f0f0]',
                 message.role === 'user' && 'rounded-2xl bg-[#202024] px-4 py-3',
               )}
             >
@@ -56,7 +56,7 @@ export default function ChatTranscript({ messages, busy, onSend }: ChatTranscrip
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
             placeholder="Message Evelyn..."
-            className="min-h-[48px] resize-none border-0 bg-transparent px-4 py-3 text-[14px] text-white focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-[#6e727a]"
+            className="min-h-[48px] resize-none border-0 bg-transparent px-4 py-3 text-[15px] text-white focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-[#6e727a]"
           />
           <div className="flex items-center justify-between p-2">
             <Button variant="ghost" size="icon" className="text-[#a1a4a5] hover:bg-white/10">

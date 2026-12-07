@@ -29,17 +29,12 @@ export default function Sidebar({
   }
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col overflow-hidden bg-[#0d0d0f]">
-      <button onClick={onProfile} className="flex h-14 items-center gap-2 px-3 text-left hover:bg-[#26262b]">
-        <span className="grid h-6 w-6 place-items-center rounded-full bg-[#202024] text-[10px] font-semibold text-white">
-          {profileName.slice(0, 2).toUpperCase()}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12px] text-white">{profileName}</span>
-          <span className="block text-[10px] text-[#6e727a]">Personal workspace</span>
-        </span>
-        <ChevronDown className="h-3 w-3 text-[#6e727a]" />
-      </button>
+    <aside className="rail-enter flex h-full w-60 shrink-0 flex-col overflow-hidden bg-[#0d0d0f]">
+      <div className="flex h-14 items-center px-4">
+        <div className="grid h-9 w-9 place-items-center rounded-xl bg-white/5">
+          <img src="/assets/mark.png" alt="Evelyn" className="h-5 w-5 object-contain" />
+        </div>
+      </div>
 
       <div className="px-3 pb-2">
         <label className="flex h-8 items-center gap-2 rounded-lg bg-[#18181b] px-2.5">
@@ -56,13 +51,13 @@ export default function Sidebar({
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         <button
           onClick={onNew}
-          className="mb-2 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] text-[#a1a4a5] hover:bg-[#202024] hover:text-white"
+          className="mb-2 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-[#a1a4a5] hover:bg-[#202024] hover:text-white"
         >
           <span className="text-base leading-none">+</span> New conversation
         </button>
         {groups.map((group) => (
           <div key={group.title}>
-            <p className="px-2.5 pb-1 pt-3 font-mono text-[9px] uppercase tracking-wider text-[#6e727a]">{group.title}</p>
+            <p className="px-2.5 pb-1 pt-3 font-mono text-[10px] uppercase tracking-wider text-[#6e727a]">{group.title}</p>
             {group.ids.filter(visible).map((id) => {
               const item = items.find((i) => i.id === id)!
               return (
@@ -70,7 +65,7 @@ export default function Sidebar({
                   key={id}
                   onClick={() => onNavigate(id)}
                   className={cn(
-                    'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] transition-colors',
+                    'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] transition-colors',
                     current === id ? 'bg-[#202024] text-white' : 'text-[#a1a4a5] hover:bg-[#202024] hover:text-white',
                   )}
                 >
@@ -82,6 +77,20 @@ export default function Sidebar({
           </div>
         ))}
       </nav>
+
+      <div className="border-t border-white/5 p-3">
+        <button onClick={onProfile} className="mb-3 flex w-full items-center gap-2 rounded-lg px-1 text-left hover:bg-white/5">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-[#202024] text-[11px] font-semibold text-white">
+            {profileName.slice(0, 2).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[13px] text-white">{profileName}</span>
+          <ChevronDown className="h-3.5 w-3.5 text-[#6e727a]" />
+        </button>
+        <div className="flex items-center gap-2 px-1 font-mono text-[11px] text-[#6e727a]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#3ad389]" />
+          Local · Cloud standby
+        </div>
+      </div>
     </aside>
   )
 }

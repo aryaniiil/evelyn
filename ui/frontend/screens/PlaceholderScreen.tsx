@@ -21,10 +21,10 @@ export default function PlaceholderScreen({ title, subtitle, rows }: Placeholder
         {rows.map((row) => (
           <div key={row.title} className="flex items-center justify-between gap-6 p-4">
             <div>
-              <div className="text-[13px] text-[#f0f0f0]">{row.title}</div>
-              <div className="mt-0.5 text-[11px] text-[#a1a4a5]">{row.meta}</div>
+              <div className="text-[14px] text-[#f0f0f0]">{row.title}</div>
+              <div className="mt-0.5 text-[12px] text-[#a1a4a5]">{row.meta}</div>
             </div>
-            <span className="font-mono text-[11px] text-[#6e727a]">{row.status}</span>
+            <span className="font-mono text-[12px] text-[#6e727a]">{row.status}</span>
           </div>
         ))}
       </div>

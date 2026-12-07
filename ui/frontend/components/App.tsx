@@ -183,7 +183,7 @@ export default function App() {
             onSelect={(id) => { setThreadId(id); setMessages([]) }}
             onNew={newChat}
           />
-          <main className="min-w-0 flex-1">
+          <main className="screen-enter min-w-0 flex-1">
             {messages.length === 0 ? (
               <RuixenMoonChat onSend={send} busy={busy} quickActions={quickActions} />
             ) : (
@@ -205,7 +205,7 @@ export default function App() {
           <span className="text-[#a1a4a5]">{NAV.find((item) => item.id === view)?.label}</span>
           <span className="font-mono text-[11px] text-[#6e727a]">Codex SDK · Local</span>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="screen-enter min-h-0 flex-1 overflow-y-auto">
           {view === 'home' ? (
             <Home onRun={send} messages={messages} onOpenChat={() => setView('chat')} />
           ) : placeholder ? (
