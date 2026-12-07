@@ -16,16 +16,16 @@ import RuixenMoonChat, { type QuickActionItem } from '@/components/ui/ruixen-moo
 import { createThread, listThreads, runTurn, type Thread } from '@/lib/api'
 
 const NAV: NavItem[] = [
-  { id: 'home', label: 'Home', icon: <House className="h-3.5 w-3.5" /> },
-  { id: 'chat', label: 'Chat', icon: <MessageSquareText className="h-3.5 w-3.5" /> },
-  { id: 'tasks', label: 'Tasks', icon: <ListTodo className="h-3.5 w-3.5" /> },
-  { id: 'projects', label: 'Projects', icon: <FolderGit2 className="h-3.5 w-3.5" /> },
-  { id: 'computer', label: 'Computer', icon: <Monitor className="h-3.5 w-3.5" /> },
-  { id: 'files', label: 'Files', icon: <FileText className="h-3.5 w-3.5" /> },
-  { id: 'memory', label: 'Memory', icon: <Brain className="h-3.5 w-3.5" /> },
-  { id: 'automations', label: 'Automations', icon: <Workflow className="h-3.5 w-3.5" /> },
-  { id: 'research', label: 'Research', icon: <FlaskConical className="h-3.5 w-3.5" /> },
-  { id: 'profile', label: 'Settings', icon: <Settings className="h-3.5 w-3.5" /> },
+  { id: 'home', label: 'Home', icon: <House className="h-[18px] w-[18px]" /> },
+  { id: 'chat', label: 'Chat', icon: <MessageSquareText className="h-[18px] w-[18px]" /> },
+  { id: 'tasks', label: 'Tasks', icon: <ListTodo className="h-[18px] w-[18px]" /> },
+  { id: 'projects', label: 'Projects', icon: <FolderGit2 className="h-[18px] w-[18px]" /> },
+  { id: 'computer', label: 'Computer', icon: <Monitor className="h-[18px] w-[18px]" /> },
+  { id: 'files', label: 'Files', icon: <FileText className="h-[18px] w-[18px]" /> },
+  { id: 'memory', label: 'Memory', icon: <Brain className="h-[18px] w-[18px]" /> },
+  { id: 'automations', label: 'Automations', icon: <Workflow className="h-[18px] w-[18px]" /> },
+  { id: 'research', label: 'Research', icon: <FlaskConical className="h-[18px] w-[18px]" /> },
+  { id: 'profile', label: 'Settings', icon: <Settings className="h-[18px] w-[18px]" /> },
 ]
 
 const GROUPS = [

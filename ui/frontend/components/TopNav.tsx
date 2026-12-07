@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Search, ChevronDown, Plus } from 'lucide-react'
+import { Search, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export interface NavItem {
@@ -30,24 +30,25 @@ export default function TopNav({
       </div>
       <div className="h-5 w-px bg-white/10" />
 
-      <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
+      <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
         {visible.map((item) => (
           <button
             key={item.id}
             onClick={() => onNavigate(item.id)}
+            title={item.label}
+            aria-label={item.label}
             className={cn(
-              'flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] transition-colors',
-              current === item.id ? 'bg-[#202024] text-white' : 'text-[#a1a4a5] hover:bg-[#202024] hover:text-white',
+              'grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-colors',
+              current === item.id ? 'bg-white/10 text-white' : 'text-[#a1a4a5] hover:bg-white/5 hover:text-white',
             )}
           >
             {item.icon}
-            {item.label}
           </button>
         ))}
       </nav>
 
-      <label className="flex h-9 w-48 shrink-0 items-center gap-2 rounded-lg bg-[#18181b] px-3">
-        <Search className="h-3.5 w-3.5 text-[#6e727a]" />
+      <label className="flex h-9 w-44 shrink-0 items-center gap-2 rounded-xl bg-[#18181b] px-3">
+        <Search className="h-4 w-4 text-[#6e727a]" />
         <input
           value={query}
           onChange={(e) => onQuery(e.target.value)}
@@ -58,17 +59,15 @@ export default function TopNav({
 
       <button
         onClick={onNew}
-        className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#202024] px-3 py-2 text-[13px] text-white hover:bg-[#26262b]"
+        title="New chat"
+        aria-label="New chat"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/15"
       >
-        <Plus className="h-3.5 w-3.5" /> New chat
+        <Plus className="h-4 w-4" />
       </button>
 
-      <button onClick={onProfile} className="flex shrink-0 items-center gap-2">
-        <span className="grid h-6 w-6 place-items-center rounded-full bg-[#202024] text-[10px] font-semibold text-white">
-          {profileName.slice(0, 2).toUpperCase()}
-        </span>
-        <span className="hidden text-[11px] text-white lg:block">{profileName}</span>
-        <ChevronDown className="hidden h-3 w-3 text-[#6e727a] lg:block" />
+      <button onClick={onProfile} title={profileName} aria-label="Profile" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 text-[11px] font-semibold text-white hover:bg-white/10">
+        {profileName.slice(0, 2).toUpperCase()}
       </button>
     </header>
   )

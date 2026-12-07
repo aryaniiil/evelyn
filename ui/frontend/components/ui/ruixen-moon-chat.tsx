@@ -100,10 +100,10 @@ export default function RuixenMoonChat({
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#08080c] flex flex-col items-center">
-      {/* Blurred blue-violet moon horizon. Disappears with this component once a turn starts. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[12%] h-[58%] overflow-hidden">
-        <div className="absolute left-1/2 top-[18%] h-[720px] w-[1280px] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse_at_50%_20%,rgba(169,150,255,0.95)_0%,rgba(105,112,255,0.6)_34%,rgba(48,56,180,0.18)_58%,transparent_74%)] blur-[46px]" />
-        <div className="absolute left-1/2 top-[30%] h-[520px] w-[980px] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(120,140,255,0.45),transparent_70%)] blur-[64px]" />
+      {/* Blurred blue-violet moon horizon. No hard edge; fades to transparent at the bottom. */}
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute left-1/2 top-[62%] h-[860px] w-[1500px] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(169,150,255,0.9)_0%,rgba(105,112,255,0.5)_36%,rgba(48,56,180,0.14)_60%,transparent_78%)] blur-[70px]" />
+        <div className="absolute left-1/2 top-[70%] h-[520px] w-[980px] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(120,140,255,0.35),transparent_72%)] blur-[80px]" />
       </div>
 
       <div className="relative flex-1 w-full flex flex-col items-center justify-center px-6">
@@ -113,7 +113,7 @@ export default function RuixenMoonChat({
         </div>
       </div>
 
-      <div className="relative z-10 w-full max-w-3xl px-6 pb-6">
+      <div className="relative z-10 w-full max-w-3xl px-6 pb-4">
         <div className="relative bg-black/60 backdrop-blur-md rounded-xl border border-white/10">
           <Textarea
             ref={textareaRef}
