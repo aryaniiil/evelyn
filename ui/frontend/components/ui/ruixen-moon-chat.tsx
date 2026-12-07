@@ -113,7 +113,7 @@ export default function RuixenMoonChat({
         </div>
       </div>
 
-      <div className="relative z-10 w-full max-w-3xl mb-[12vh] px-6">
+      <div className="relative z-10 w-full max-w-3xl px-6 pb-6">
         <div className="relative bg-black/60 backdrop-blur-md rounded-xl border border-white/10">
           <Textarea
             ref={textareaRef}

@@ -213,4 +213,6 @@ Chat is the one screen with a different shell:
 - The center uses the Ruixen Moon composer (`components/ui/ruixen-moon-chat.tsx`) when the thread has no messages: centered title, glass input with auto-resize, attach/send controls, and quick-action pills over a dark Unsplash image.
 - Once a message exists, the center switches to `ChatTranscript.tsx`: scrollable messages with a pinned composer.
 - Quick actions and the command box call the same `send` flow in `components/App.tsx`, which creates a thread if needed and runs the turn through the local API.
+- Both shells stay mounted and crossfade with a 300ms slide/fade, so the rail-to-navbar change is continuous rather than a hard remount.
+- The empty-state composer sits flush at the bottom; the moon horizon is a blurred CSS gradient behind it, not a static image. It unmounts with the empty state once a message exists.
 - Icons are Lucide React components; no icon font.

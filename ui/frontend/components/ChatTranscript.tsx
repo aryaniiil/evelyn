@@ -29,7 +29,7 @@ export default function ChatTranscript({ messages, busy, onSend }: ChatTranscrip
   }
 
   return (
-    <div className="screen-enter flex h-full min-h-0 flex-col bg-[#121214]">
+    <div className="flex h-full min-h-0 flex-col bg-[#121214]">
       <div className="flex-1 space-y-6 overflow-y-auto px-8 py-6">
         {messages.map((message, index) => (
           <div key={index} className={cn('max-w-[680px]', message.role === 'user' && 'ml-auto')}>

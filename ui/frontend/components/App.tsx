@@ -172,40 +172,18 @@ export default function App() {
     onQuery: setQuery,
   }
 
-  if (view === 'chat') {
-    return (
-      <div className="flex h-full flex-col bg-[#121214]">
-        <TopNav {...shellProps} />
-        <div className="flex min-h-0 flex-1">
-          <HistoryPanel
-            threads={threads}
-            activeId={threadId}
-            onSelect={(id) => { setThreadId(id); setMessages([]) }}
-            onNew={newChat}
-          />
-          <main className="screen-enter min-w-0 flex-1">
-            {messages.length === 0 ? (
-              <RuixenMoonChat onSend={send} busy={busy} quickActions={quickActions} />
-            ) : (
-              <ChatTranscript messages={messages} busy={busy} onSend={send} />
-            )}
-          </main>
-        </div>
-      </div>
-    )
-  }
-
+  const isChat = view === 'chat'
   const placeholder = PLACEHOLDERS[view]
 
-  return (
+  const normalShell = (
     <div className="flex h-full bg-[#000000]">
       <Sidebar {...shellProps} groups={GROUPS} />
       <main className="flex min-w-0 flex-1 flex-col bg-[#121214]">
-        <header className="flex h-14 shrink-0 items-center justify-between px-6 text-[12px]">
+        <header className="flex h-14 shrink-0 items-center justify-between px-6 text-[13px]">
           <span className="text-[#a1a4a5]">{NAV.find((item) => item.id === view)?.label}</span>
           <span className="font-mono text-[11px] text-[#6e727a]">Codex SDK · Local</span>
         </header>
-        <div className="screen-enter min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {view === 'home' ? (
             <Home onRun={send} messages={messages} onOpenChat={() => setView('chat')} />
           ) : placeholder ? (
@@ -213,6 +191,44 @@ export default function App() {
           ) : null}
         </div>
       </main>
+    </div>
+  )
+
+  const chatShell = (
+    <div className="flex h-full flex-col bg-[#121214]">
+      <TopNav {...shellProps} />
+      <div className="flex min-h-0 flex-1">
+        <HistoryPanel
+          threads={threads}
+          activeId={threadId}
+          onSelect={(id) => { setThreadId(id); setMessages([]) }}
+          onNew={newChat}
+        />
+        <main className="min-w-0 flex-1">
+          {messages.length === 0 ? (
+            <RuixenMoonChat onSend={send} busy={busy} quickActions={quickActions} />
+          ) : (
+            <ChatTranscript messages={messages} busy={busy} onSend={send} />
+          )}
+        </main>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="relative h-full overflow-hidden bg-[#000000]">
+      <div
+        aria-hidden={isChat}
+        className={`absolute inset-0 transition-all duration-300 ease-out ${isChat ? 'pointer-events-none -translate-x-3 opacity-0' : 'translate-x-0 opacity-100'}`}
+      >
+        {normalShell}
+      </div>
+      <div
+        aria-hidden={!isChat}
+        className={`absolute inset-0 transition-all duration-300 ease-out ${isChat ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-3 opacity-0'}`}
+      >
+        {chatShell}
+      </div>
     </div>
   )
 }

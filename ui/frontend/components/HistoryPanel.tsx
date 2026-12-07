@@ -11,7 +11,7 @@ interface HistoryPanelProps {
 
 export default function HistoryPanel({ threads, activeId, onSelect, onNew }: HistoryPanelProps) {
   return (
-    <aside className="chat-enter flex w-64 shrink-0 flex-col border-r border-white/5 bg-[#0d0d0f] p-3">
+    <aside className="flex w-64 shrink-0 flex-col border-r border-white/5 bg-[#0d0d0f] p-3">
       <button
         onClick={onNew}
         className="mb-3 flex w-full items-center gap-2 rounded-xl bg-white/5 px-3 py-2.5 text-[13px] text-white hover:bg-white/10"

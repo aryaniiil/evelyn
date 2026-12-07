@@ -24,7 +24,7 @@ export default function TopNav({
 }: TopNavProps) {
   const visible = items.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase()))
   return (
-    <header className="chat-enter flex h-14 shrink-0 items-center gap-3 border-b border-white/5 bg-[#0d0d0f] px-4">
+    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/5 bg-[#0d0d0f] px-4">
       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/5">
         <img src="/assets/mark.png" alt="Evelyn" className="h-5 w-5 object-contain" />
       </div>
