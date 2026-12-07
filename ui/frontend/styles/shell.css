@@ -2,8 +2,8 @@
   display: grid;
   grid-template-columns: 244px minmax(0, 1fr);
   height: 100vh;
-  padding: 8px;
-  gap: 8px;
+  padding: 0;
+  gap: 0;
   background: var(--void);
 }
 
@@ -15,7 +15,7 @@
   min-height: 0;
   overflow: hidden;
   background: var(--surface-rail);
-  border-radius: var(--r-lg);
+  border-radius: 0;
 }
 
 .sidebar-top { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
@@ -23,7 +23,7 @@
 .account-row {
   display: flex; align-items: center; gap: 8px;
   width: 100%; height: 56px; padding: 0 14px;
-  border: 0; border-bottom: 1px solid var(--line-soft);
+  border: 0;
   background: transparent; text-align: left;
 }
 .account-row:hover { background: var(--surface-hover); }
@@ -47,17 +47,17 @@
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--iron);
 }
 
-.sidebar-foot { padding: 12px; border-top: 1px solid var(--line-soft); display: grid; gap: 8px; }
+.sidebar-foot { padding: 12px; display: grid; gap: 8px; }
 .foot-status { display: flex; align-items: center; gap: 6px; padding: 0 6px; }
-.foot-actions { display: flex; align-items: center; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.foot-actions { display: flex; align-items: center; gap: 4px; padding-top: 8px; }
 
 .main { display: flex; flex-direction: column; min-width: 0; gap: 8px; }
 
 .topbar {
   display: flex; align-items: center; justify-content: space-between;
   height: 52px; padding: 0 24px; flex: none;
-  background: var(--surface-rail);
-  border-radius: var(--r-card);
+  background: var(--surface-main);
+  border-radius: 0;
 }
 .topbar-left { display: flex; align-items: center; gap: 8px; color: var(--ash); }
 .topbar-right { display: flex; align-items: center; gap: 20px; }
@@ -65,7 +65,7 @@
 .workspace {
   flex: 1; min-height: 0; display: flex;
   background: var(--surface-main);
-  border-radius: var(--r-lg);
+  border-radius: 0;
   overflow: hidden;
 }
 .workspace-scroll { flex: 1; min-width: 0; overflow: auto; }
