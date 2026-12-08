@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Check, ChevronRight, Folder, HardDrive, Home, Loader2, Search, Star, X,
+  Check, ChevronRight, ExternalLink, Folder, HardDrive, Home, Loader2, Search, Star, X,
 } from 'lucide-react'
 import {
-  browseFolders, listWorkspaces, type FolderListing, type WorkspaceItem,
+  browseFolders, listWorkspaces, openInExplorer, type FolderListing, type WorkspaceItem,
 } from '@/lib/api'
 
 interface WorkspacePickerProps {
@@ -26,6 +26,7 @@ export default function WorkspacePicker({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
 
   const load = useCallback(async (target?: string | null) => {
     setLoading(true)
@@ -57,6 +58,17 @@ export default function WorkspacePicker({
   }, [open, onClose])
 
   if (!open) return null
+
+  const showInExplorer = async () => {
+    if (!selected) return
+    try {
+      await openInExplorer(selected)
+      setNotice('Opened in Explorer.')
+    } catch (error) {
+      setNotice(String(error instanceof Error ? error.message : error))
+    }
+    setTimeout(() => setNotice(null), 3000)
+  }
 
   const visibleFolders = (listing?.folders ?? []).filter(
     (folder) => !query.trim() || folder.name.toLowerCase().includes(query.trim().toLowerCase()),
@@ -170,8 +182,17 @@ export default function WorkspacePicker({
 
         <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/[0.06] px-4 py-3">
           <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-[#8b8b94]" title={selected}>
-            {selected || 'No folder selected'}
+            {notice ?? selected ?? 'No folder selected'}
           </span>
+          {selected && (
+            <button
+              onClick={() => void showInExplorer()}
+              title="Open folder in Explorer"
+              className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-[11px] text-[#d4d4d8] hover:bg-white/[0.06]"
+            >
+              <ExternalLink className="h-3 w-3" /> Open in Explorer
+            </button>
+          )}
           {onSetDefault && selected && (
             <button
               onClick={() => onSetDefault(selected)}

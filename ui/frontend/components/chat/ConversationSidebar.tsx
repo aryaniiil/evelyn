@@ -139,7 +139,7 @@ export default function ConversationSidebar({
                     <span className="truncate">{thread.title}</span>
                   </button>
                 )}
-                <div className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md bg-[#141416]/90 group-hover:flex">
+                <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-[#141416]/90 opacity-50 transition-opacity group-hover:opacity-100">
                   <button
                     onClick={() => startRename(thread)}
                     title="Rename chat"

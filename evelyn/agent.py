@@ -612,9 +612,12 @@ class EvelynAgent:
         if "ratelimit" in name.lower() or "rate limit" in lowered or "429" in text:
             return AgentError(f"{resolved.provider_name} rate limit reached. Try again shortly.", 429)
         if "notfound" in name.lower() or "not found" in lowered or "404" in text:
+            detail = text.replace("\n", " ").strip()
+            if len(detail) > 220:
+                detail = detail[:220] + "…"
             return AgentError(
-                f"{resolved.provider_name} does not recognise `{resolved.model}`. "
-                "Pick another model or edit it in Settings → Models.",
+                f"{resolved.provider_name} rejected `{resolved.model}`: {detail}. "
+                "Pick another model in the composer or edit it in chat settings.",
                 404,
             )
         if "connection" in name.lower() or "connect" in lowered:

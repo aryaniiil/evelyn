@@ -23,6 +23,7 @@ Authentication reuses the existing Codex login (`codex login`, `CODEX_API_KEY`, 
 
 ## Rules
 
+- Never use `window.confirm`, `window.alert` or console-only messages for user decisions or feedback. Use a proper in-app dialog (e.g. `components/ConfirmDialog.tsx`) or an in-app notice. No console logging as user-facing feedback.
 - Never put credentials or session dumps in Git. Keys belong in `~/.evelyn/settings.json` or `.env`, both of which stay untracked.
 - Keep the agent logic in Python; the Tauri frontend only renders and posts user actions.
 - Use `AsyncCodex` for server work so concurrent turns do not block.

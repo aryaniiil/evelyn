@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertTriangle, FolderOpen, Menu, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronLeft, ChevronRight, FolderOpen, Menu, Plus } from 'lucide-react'
 import type { ModelInfo, Settings, ThreadMessage, ThreadSummary } from '@/lib/api'
 import type { NavItem } from '@/components/Sidebar'
 import ConversationSidebar from '@/components/chat/ConversationSidebar'
@@ -10,6 +10,7 @@ import Composer from '@/components/chat/Composer'
 import NavDrawer from '@/components/chat/NavDrawer'
 import WorkspacePicker from '@/components/chat/WorkspacePicker'
 import ChatSettingsDialog from '@/components/chat/ChatSettingsDialog'
+import { cn } from '@/lib/utils'
 
 interface ChatViewProps {
   threads: ThreadSummary[]
@@ -47,6 +48,7 @@ export default function ChatView({
   workspace, onWorkspaceChange, onSetDefaultWorkspace, profileName, active,
 }: ChatViewProps) {
   const [navOpen, setNavOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [setupProviderId, setSetupProviderId] = useState<string | null>(null)
@@ -68,8 +70,13 @@ export default function ChatView({
   )
 
   return (
-    <div className="flex h-full overflow-hidden bg-[#0f0f11]">
-      <div className="hidden md:flex">
+    <div className="relative flex h-full overflow-hidden bg-[#0f0f11]">
+      <div
+        className={cn(
+          'hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-out md:block',
+          sidebarOpen ? 'w-[264px]' : 'w-0',
+        )}
+      >
         <ConversationSidebar
           threads={threads}
           activeId={activeThread?.id ?? null}
@@ -83,8 +90,17 @@ export default function ChatView({
         />
       </div>
 
+      <button
+        onClick={() => setSidebarOpen((current) => !current)}
+        title={sidebarOpen ? 'Collapse conversations' : 'Expand conversations'}
+        className="absolute top-1/2 z-30 hidden h-9 w-5 -translate-y-1/2 place-items-center rounded-r-lg border border-l-0 border-white/10 bg-[#1b1b1f] text-[#a1a1aa] shadow-lg shadow-black/40 transition-all hover:text-white md:grid"
+        style={{ left: sidebarOpen ? 264 : 0 }}
+      >
+        {sidebarOpen ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+      </button>
+
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[54px] shrink-0 items-center gap-2 border-b border-white/[0.06] bg-[#0f0f11] px-3">
+        <header className="relative flex h-[54px] shrink-0 items-center gap-2 border-b border-white/[0.06] bg-[#0f0f11] px-3">
           <button
             onClick={() => setNavOpen(true)}
             title="Menu"
@@ -93,6 +109,8 @@ export default function ChatView({
           >
             <Menu className="h-4 w-4" />
           </button>
+
+          <img src="/assets/wordmark.png" alt="Evelyn" className="hidden h-6 w-auto shrink-0 object-contain invert lg:block" />
 
           <span className="truncate text-[13px] font-medium text-[#ededf0]">
             {activeThread?.title ?? 'New chat'}
@@ -193,6 +211,7 @@ export default function ChatView({
         activeId={activeThread?.id ?? null}
         onNavigate={onNavigate}
         onSelect={onSelect}
+        onDelete={onDelete}
         onNew={onNew}
         onClose={() => setNavOpen(false)}
       />

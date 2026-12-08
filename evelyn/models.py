@@ -126,11 +126,11 @@ STATIC_MODELS: list[ModelSpec] = [
     _m("anthropic", "claude-opus-4-7-20260416", "Claude Opus 4.7"),
     _m("anthropic", "claude-sonnet-4-5", "Claude Sonnet 4.5"),
     _m("anthropic", "claude-haiku-4-5", "Claude Haiku 4.5"),
-    # Google Gemini
-    _m("gemini", "gemini-3.1-pro-preview", "Gemini 3.1 Pro"),
+    # Google Gemini (2.5 series is retired for new users)
+    _m("gemini", "gemini-3.6-flash", "Gemini 3.6 Flash"),
     _m("gemini", "gemini-3.5-flash", "Gemini 3.5 Flash"),
-    _m("gemini", "gemini-2.5-pro", "Gemini 2.5 Pro"),
-    _m("gemini", "gemini-2.5-flash", "Gemini 2.5 Flash"),
+    _m("gemini", "gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite"),
+    _m("gemini", "gemini-3.1-pro-preview", "Gemini 3.1 Pro"),
     # DeepSeek
     _m("deepseek", "deepseek-chat", "DeepSeek Chat"),
     _m("deepseek", "deepseek-reasoner", "DeepSeek Reasoner"),
@@ -380,6 +380,21 @@ def provider_credentials(provider_id: str, settings: dict[str, Any]) -> tuple[st
     return api_key, base_url
 
 
+def runtime_base_url(provider: Provider, settings: dict[str, Any]) -> str | None:
+    """Only pass api_base to LiteLLM when the user explicitly set one.
+
+    LiteLLM already resolves official providers (Gemini, Anthropic, OpenAI…)
+    to the correct endpoint. Feeding it our documented base URL produces
+    malformed request paths and 404s.
+    """
+    saved = (settings.get("providers") or {}).get(provider.id) or {}
+    if saved.get("base_url"):
+        return saved["base_url"]
+    if provider.id == "custom":
+        return provider.default_base_url
+    return None
+
+
 def provider_public(provider_id: str, settings: dict[str, Any]) -> dict[str, Any]:
     provider = PROVIDERS[provider_id]
     saved = (settings.get("providers") or {}).get(provider_id) or {}
@@ -548,11 +563,11 @@ def resolve_model(model_id: str | None, settings: dict[str, Any], fallback: str 
                 id=spec.id, name=spec.name, provider=provider.id, provider_name=provider.name,
                 engine="codex", model=spec.codex_model or "",
             )
-        api_key, base_url = provider_credentials(provider.id, settings)
+        api_key, _ = provider_credentials(provider.id, settings)
         return ResolvedModel(
             id=spec.id, name=spec.name, provider=provider.id, provider_name=provider.name,
             engine="litellm", model=spec.litellm_model or target,
-            api_key=api_key, base_url=base_url,
+            api_key=api_key, base_url=runtime_base_url(provider, settings),
         )
 
     # Raw ids: `codex/<model>` or any LiteLLM model string `provider/model`.
@@ -564,10 +579,11 @@ def resolve_model(model_id: str | None, settings: dict[str, Any], fallback: str 
         )
     if provider_id in PROVIDERS:
         provider = PROVIDERS[provider_id]
-        api_key, base_url = provider_credentials(provider_id, settings)
+        api_key, _ = provider_credentials(provider_id, settings)
         return ResolvedModel(
             id=target, name=rest or target, provider=provider_id, provider_name=provider.name,
-            engine="litellm", model=target, api_key=api_key, base_url=base_url,
+            engine="litellm", model=target, api_key=api_key,
+            base_url=runtime_base_url(provider, settings),
         )
 
     raise ValueError(f"Unknown model: {target}. Add it as a custom model in Settings.")

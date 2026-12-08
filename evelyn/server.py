@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -75,6 +77,10 @@ class TurnRequest(BaseModel):
     prompt: str
     model: str | None = None
     workspace: str | None = None
+
+
+class OpenFolderRequest(BaseModel):
+    path: str
 
 
 class FetchModelsRequest(BaseModel):
@@ -155,6 +161,22 @@ async def patch_settings(body: PreferencesUpdate, request: Request) -> dict[str,
 async def workspaces(request: Request) -> dict[str, Any]:
     agent = get_agent(request)
     return {"workspaces": agent.workspaces(), "current": agent.resolve_workspace()}
+
+
+@app.post("/api/workspaces/open")
+async def open_workspace_folder(body: OpenFolderRequest, request: Request) -> dict[str, Any]:
+    """Open a folder in the operating system's file explorer."""
+    path = get_agent(request).resolve_workspace(body.path)
+    try:
+        if sys.platform == "win32":
+            subprocess.Popen(["explorer", path])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Could not open folder: {exc}") from exc
+    return {"opened": path}
 
 
 @app.get("/api/folders")

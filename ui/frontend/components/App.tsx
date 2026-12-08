@@ -10,6 +10,7 @@ import ChatView from '@/components/chat/ChatView'
 import Home from '@/screens/Home'
 import SettingsScreen from '@/screens/Settings'
 import PlaceholderScreen from '@/screens/PlaceholderScreen'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import {
   createThread, deleteThread as deleteThreadRequest, getSettings, getThread,
   listModels, listThreads, runTurn, updateSettings, updateThread,
@@ -106,6 +107,7 @@ export default function App() {
   const [profileName, setProfileName] = useState('Clara Vance')
   const [query, setQuery] = useState('')
   const [workspace, setWorkspace] = useState('')
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
 
   const refreshThreads = useCallback(async () => {
     try {
@@ -153,8 +155,12 @@ export default function App() {
     }
   }, [])
 
-  const removeThread = useCallback(async (id: string) => {
-    if (!window.confirm('Delete this conversation?')) return
+  const requestDelete = useCallback((id: string) => setPendingDeleteId(id), [])
+
+  const confirmDelete = useCallback(async () => {
+    const id = pendingDeleteId
+    if (!id) return
+    setPendingDeleteId(null)
     try {
       await deleteThreadRequest(id)
       setThreads((current) => current.filter((thread) => thread.id !== id))
@@ -163,9 +169,9 @@ export default function App() {
         setMessages([])
       }
     } catch {
-      // Keep the thread in the list if the API call failed.
+      void refreshThreads()
     }
-  }, [activeThreadId])
+  }, [pendingDeleteId, activeThreadId, refreshThreads])
 
   const renameThread = useCallback(async (id: string, title: string) => {
     setThreads((current) => current.map((thread) => thread.id === id ? { ...thread, title } : thread))
@@ -266,7 +272,7 @@ export default function App() {
       busy={busy}
       onNew={newChat}
       onSelect={selectThread}
-      onDelete={removeThread}
+      onDelete={requestDelete}
       onRename={renameThread}
       onNavigate={setView}
       settings={settings}
@@ -337,6 +343,15 @@ export default function App() {
       >
         {chatShell}
       </div>
+
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        title="Delete this chat?"
+        message="This conversation and its messages will be removed from this device. This cannot be undone."
+        confirmLabel="Delete chat"
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteId(null)}
+      />
     </div>
   )
 }
