@@ -6,6 +6,7 @@ Append new entries at the top with date, commit, and a one-line outcome. Keep th
 
 ## Latest
 
+- 2026-12-08 · `f4537863` · Chat top nav hidden (sidebar is the navigation); sidebar sections animate in with a staggered slide/fade when entering chat. Hamburger still opens the tab drawer.
 - 2026-12-08 · `a2a44100` · Model picker no longer closes when scrolled inside; configured providers sort to the top in white; chat nav shows full right-aligned tab labels; bottom-left profile/settings opens the chat settings dialog; top-right settings button removed.
 - 2026-12-08 · `56549132` · Model picker is now a portal with a capped, scrollable list; Home↔Chat shells crossfade and nav items shift into the chat top bar; no engine gets default priority (neutral alphabetical order); chat settings/model configuration now opens in a modal dialog instead of the full Settings screen.
 - 2026-12-08 · `a1caeba4` · Removed chat clutter: header model chip, per-thread model/status labels, online status text, empty-state suggestion cards and composer disclaimer. Model picker in the composer kept by user choice.
