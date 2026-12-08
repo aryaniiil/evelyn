@@ -84,10 +84,6 @@ export default function Sidebar({
           <span className="min-w-0 flex-1 truncate text-[13px] text-white">{profileName}</span>
           <ChevronDown className="h-3.5 w-3.5 text-[#6e727a]" />
         </button>
-        <div className="flex items-center gap-2 px-1 font-mono text-[11px] text-[#6e727a]">
-          <span className="h-1.5 w-1.5 rounded-full bg-white/70" />
-          Local · Cloud standby
-        </div>
       </div>
     </aside>
   )

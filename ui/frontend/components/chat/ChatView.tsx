@@ -1,10 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  AlertTriangle, BookOpen, Code2, FlaskConical, FolderOpen, Menu, Plus,
-  Settings2, Workflow,
-} from 'lucide-react'
+import { AlertTriangle, FolderOpen, Menu, Plus, Settings2 } from 'lucide-react'
 import type { ModelInfo, ThreadMessage, ThreadSummary } from '@/lib/api'
 import type { NavItem } from '@/components/Sidebar'
 import ConversationSidebar from '@/components/chat/ConversationSidebar'
@@ -12,7 +9,6 @@ import MessageList from '@/components/chat/MessageList'
 import Composer from '@/components/chat/Composer'
 import NavDrawer from '@/components/chat/NavDrawer'
 import WorkspacePicker from '@/components/chat/WorkspacePicker'
-import { cn } from '@/lib/utils'
 
 interface ChatViewProps {
   threads: ThreadSummary[]
@@ -36,13 +32,6 @@ interface ChatViewProps {
   profileName: string
   online: boolean
 }
-
-const SUGGESTIONS = [
-  { icon: Code2, title: 'Write code', prompt: 'Help me write a small feature. Ask me what I am building first.', hint: 'Build or refactor a component' },
-  { icon: BookOpen, title: 'Explain something', prompt: 'Explain how this codebase is organised and where I should start.', hint: 'Read and summarise a codebase' },
-  { icon: FlaskConical, title: 'Research a topic', prompt: 'Research a topic for me. Ask me which topic and how deep you should go.', hint: 'Gather sources and findings' },
-  { icon: Workflow, title: 'Automate a task', prompt: 'Help me automate a recurring task. Ask what I do repeatedly.', hint: 'Turn repetition into a workflow' },
-]
 
 function folderName(path: string | null | undefined): string {
   if (!path) return 'No folder'
@@ -99,12 +88,6 @@ export default function ChatView({
             {activeThread?.title ?? 'New chat'}
           </span>
 
-          {selectedModel && (
-            <span className="hidden rounded-md bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-[#8b8b94] lg:inline">
-              {selectedModel.name}
-            </span>
-          )}
-
           <button
             onClick={() => setPickerOpen(true)}
             title={`Workspace: ${workspace}`}
@@ -115,8 +98,6 @@ export default function ChatView({
           </button>
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            <span className={cn('h-1.5 w-1.5 rounded-full', online ? 'bg-white/80' : 'bg-[#5b5b63]')} />
-            <span className="mr-1 font-mono text-[10px] text-[#5e5e67]">{online ? 'online' : 'offline'}</span>
             <button onClick={onNew} title="New chat" className="grid h-8 w-8 place-items-center rounded-lg text-[#9a9aa3] hover:bg-white/[0.06] hover:text-white md:hidden">
               <Plus className="h-4 w-4" />
             </button>
@@ -137,25 +118,6 @@ export default function ChatView({
                 <p className="mt-1.5 text-[13px] text-[#8b8b94]">
                   Your local agent for code, research and computer work.
                 </p>
-              </div>
-
-              <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {SUGGESTIONS.map(({ icon: Icon, title, prompt, hint }) => (
-                  <button
-                    key={title}
-                    onClick={() => onSend(prompt)}
-                    disabled={busy}
-                    className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-[#17171a] px-3.5 py-3 text-left transition-colors hover:border-white/[0.12] hover:bg-[#1d1d21] disabled:opacity-50"
-                  >
-                    <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/[0.05] text-[#c7c7cd]">
-                      <Icon className="h-3.5 w-3.5" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-[12.5px] font-medium text-[#ededf0]">{title}</span>
-                      <span className="mt-0.5 block text-[11px] leading-relaxed text-[#73737c]">{hint}</span>
-                    </span>
-                  </button>
-                ))}
               </div>
 
               <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">

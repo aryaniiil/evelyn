@@ -95,10 +95,6 @@ export default function ConversationSidebar({
                   )}
                 >
                   <span className="truncate text-[12.5px]">{thread.title}</span>
-                  <span className="truncate font-mono text-[9.5px] text-[#63636c]">
-                    {thread.workspace ? `${thread.workspace.split(/[\\/]/).pop()} · ` : ''}
-                    {thread.model?.split('/').slice(-1)[0] ?? 'default'} · {thread.message_count} msg
-                  </span>
                 </button>
                 <button
                   onClick={(event) => { event.stopPropagation(); onDelete(thread.id) }}

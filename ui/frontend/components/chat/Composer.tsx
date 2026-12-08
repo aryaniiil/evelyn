@@ -86,9 +86,6 @@ export default function Composer({
           </button>
         </div>
       </div>
-      <p className="mt-2 text-center font-mono text-[10px] text-[#5e5e67]">
-        Evelyn can make mistakes. Review commands and file changes before approving.
-      </p>
     </div>
   )
 }
