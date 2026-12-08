@@ -61,11 +61,6 @@ class Provider:
 # `custom` covers local OpenAI-compatible endpoints; everything else is out
 # until it is explicitly added here.
 PROVIDERS: dict[str, Provider] = {
-    "codex": Provider(
-        "codex", "Codex", "codex", ("CODEX_API_KEY",), requires_key=False,
-        hint="Uses your Codex / ChatGPT login, or CODEX_API_KEY.",
-        logo_domain="openai.com",
-    ),
     "openai": Provider("openai", "OpenAI", "litellm", ("OPENAI_API_KEY",),
                        "https://api.openai.com/v1", logo_domain="openai.com"),
     "anthropic": Provider("anthropic", "Anthropic", "litellm", ("ANTHROPIC_API_KEY",),
@@ -91,7 +86,7 @@ PROVIDERS: dict[str, Provider] = {
     "dashscope": Provider("dashscope", "Alibaba Qwen (DashScope)", "litellm", ("DASHSCOPE_API_KEY",),
                           "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", logo_domain="aliyun.com"),
     "moonshot": Provider("moonshot", "Moonshot AI (Kimi)", "litellm", ("MOONSHOT_API_KEY",),
-                         "https://api.moonshot.ai/v1", logo_domain="moonshot.ai"),
+                         "https://api.moonshot.ai/v1", logo_domain="moonshot.cn"),
     "zai": Provider("zai", "Zhipu AI (Z.ai)", "litellm", ("ZAI_API_KEY",),
                     "https://api.z.ai/api/paas/v4", logo_domain="z.ai"),
     "huggingface": Provider("huggingface", "Hugging Face Router", "litellm", ("HF_TOKEN",),
