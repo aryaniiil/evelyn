@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import type { ProviderInfo } from '@/lib/api'
+import { API, type ProviderInfo } from '@/lib/api'
 
 function initials(name: string): string {
   return name.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase()
@@ -22,7 +22,7 @@ export default function ProviderLogo({ provider, size = 24 }: ProviderLogoProps)
       {!loaded && <span>{initials(provider.name)}</span>}
       {provider.has_logo && (
         <img
-          src={provider.logo_url}
+          src={provider.logo_url.startsWith('http') ? provider.logo_url : `${API}${provider.logo_url}`}
           alt=""
           className="absolute inset-0 h-full w-full object-contain"
           onLoad={() => setLoaded(true)}

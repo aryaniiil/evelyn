@@ -6,6 +6,7 @@ Append new entries at the top with date, commit, and a one-line outcome. Keep th
 
 ## Latest
 
+- 2026-12-08 · pending · Provider logos use the absolute API URL so they render in Tauri (whose page origin is the Next dev server, not the Python API).
 - 2026-12-08 · `f66c9f9b` · Removed Codex from the provider list (16 entries: 15 + custom) and replaced the Moonshot wordmark with its proper square logo; all bundled logos are now the real provider images.
 - 2026-12-08 · `efb2c462` · Scoped providers to the user's 15-provider table (plus Codex + custom) with exact base URLs/env keys; chat rename syncs to Codex via `thread.set_name()`; sidebar groups chats by workspace; `npm run tauri` fixed to use `-c ui/src-tauri/tauri.conf.json`, with `beforeDevCommand` and permissive local CORS so the WebView can reach the API.
 - 2026-12-08 · `9725a51a` · Removed `aiohttp_openai`; provider setup is now a focused in-dialog flow (required fields only, fetch models, tick to keep) reached from the model picker or chat settings; model selections persist in `model_selection`; logos render on a white tile so dark logos stay visible.
