@@ -14,6 +14,7 @@ interface ModelPickerProps {
   onChange: (id: string) => void
   onManage?: () => void
   onManageLabel?: string
+  onConfigureProvider?: (id: string) => void
   className?: string
 }
 
@@ -36,7 +37,8 @@ function initials(name: string): string {
 }
 
 export default function ModelPicker({
-  models, providers, value, onChange, onManage, onManageLabel = 'Configure models', className,
+  models, providers, value, onChange, onManage, onManageLabel = 'Configure models',
+  onConfigureProvider, className,
 }: ModelPickerProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -169,7 +171,13 @@ export default function ModelPicker({
               <div key={provider.id} className="mb-1">
                 <button
                   type="button"
-                  onClick={() => { if (!provider.configured && onManage) { setOpen(false); onManage() } }}
+                  onClick={() => {
+                    if (!provider.configured) {
+                      setOpen(false)
+                      if (onConfigureProvider) onConfigureProvider(provider.id)
+                      else if (onManage) onManage()
+                    }
+                  }}
                   className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/[0.06]"
                 >
                   <ProviderLogo provider={provider} />

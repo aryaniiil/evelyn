@@ -13,12 +13,14 @@ interface ComposerProps {
   model: string
   onModelChange: (id: string) => void
   onManageModels?: () => void
+  onConfigureProvider?: (id: string) => void
   onPickWorkspace?: () => void
   placeholder?: string
 }
 
 export default function Composer({
-  onSend, busy, models, providers, model, onModelChange, onManageModels, onPickWorkspace,
+  onSend, busy, models, providers, model, onModelChange, onManageModels,
+  onConfigureProvider, onPickWorkspace,
   placeholder = 'Send a message, upload files, or create a task…',
 }: ComposerProps) {
   const [draft, setDraft] = useState('')
@@ -74,6 +76,7 @@ export default function Composer({
             value={model}
             onChange={onModelChange}
             onManage={onManageModels}
+            onConfigureProvider={onConfigureProvider}
             className="ml-1"
           />
 

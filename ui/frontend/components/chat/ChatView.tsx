@@ -48,7 +48,10 @@ export default function ChatView({
   const [navOpen, setNavOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [setupProviderId, setSetupProviderId] = useState<string | null>(null)
   const openChatSettings = () => setSettingsOpen(true)
+  const closeChatSettings = () => { setSettingsOpen(false); setSetupProviderId(null) }
+  const openProviderSetup = (id: string) => { setSetupProviderId(id); setSettingsOpen(true) }
   const providers = settings?.providers ?? []
   const selectedModel = models.find((item) => item.id === model)
   const empty = messages.length === 0
@@ -142,6 +145,7 @@ export default function ChatView({
                 model={model}
                 onModelChange={onModelChange}
                 onManageModels={openChatSettings}
+                onConfigureProvider={openProviderSetup}
                 onPickWorkspace={() => setPickerOpen(true)}
               />
             </div>
@@ -169,6 +173,7 @@ export default function ChatView({
                   model={model}
                   onModelChange={onModelChange}
                   onManageModels={openChatSettings}
+                  onConfigureProvider={openProviderSetup}
                   onPickWorkspace={() => setPickerOpen(true)}
                 />
               </div>
@@ -200,12 +205,13 @@ export default function ChatView({
 
       <ChatSettingsDialog
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        onClose={closeChatSettings}
         settings={settings}
         models={models}
         currentModel={model}
         onDefaultModelChange={onModelChange}
         onRefresh={onRefresh}
+        initialProviderId={setupProviderId}
       />
     </div>
   )

@@ -21,6 +21,7 @@ _LOCK = threading.Lock()
 DEFAULT_SETTINGS: dict[str, Any] = {
     "default_model": None,
     "default_workspace": None,
+    "model_selection": {},
     "profile_name": "Clara Vance",
     "providers": {},
     "custom_models": [],

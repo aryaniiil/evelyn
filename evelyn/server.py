@@ -81,9 +81,15 @@ class TurnRequest(BaseModel):
     workspace: str | None = None
 
 
+class FetchModelsRequest(BaseModel):
+    api_key: str | None = None
+    base_url: str | None = None
+
+
 class PreferencesUpdate(BaseModel):
     default_model: str | None = None
     default_workspace: str | None = None
+    model_selection: dict[str, list[str]] | None = None
     profile_name: str | None = None
 
 
@@ -141,6 +147,7 @@ async def patch_settings(body: PreferencesUpdate, request: Request) -> dict[str,
         return get_agent(request).update_preferences(
             default_model=body.default_model,
             default_workspace=body.default_workspace,
+            model_selection=body.model_selection,
             profile_name=body.profile_name,
         )
     except Exception as exc:
@@ -169,6 +176,16 @@ async def provider_logo(provider_id: str) -> FileResponse:
     if not path.is_file():
         raise HTTPException(status_code=404, detail="no bundled logo for this provider")
     return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.post("/api/providers/{provider_id}/models/fetch")
+async def fetch_models(provider_id: str, body: FetchModelsRequest, request: Request) -> dict[str, Any]:
+    from .models import fetch_provider_models
+
+    try:
+        return fetch_provider_models(provider_id, body.api_key, body.base_url)
+    except Exception as exc:
+        raise _http_error(exc) from exc
 
 
 @app.put("/api/providers/{provider_id}")

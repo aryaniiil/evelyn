@@ -207,6 +207,7 @@ _LITELLM_ALIASES = {
     "together": "together_ai", "lmstudio": "lm_studio", "xai": "xai",
     "gemini": "gemini", "openai": "openai", "anthropic": "anthropic",
 }
+_EXCLUDED_PROVIDERS = {"aiohttp_openai"}
 _litellm_catalog: tuple[list[str], list[str]] | None = None
 
 
@@ -229,7 +230,7 @@ def _extend_providers() -> None:
     """Make every provider known to LiteLLM configurable from the UI."""
     provider_ids, _ = litellm_catalog()
     for raw in provider_ids:
-        if not raw or raw in PROVIDERS or raw == CODEX:
+        if not raw or raw in PROVIDERS or raw == CODEX or raw in _EXCLUDED_PROVIDERS:
             continue
         name = _DISPLAY_NAMES.get(raw, raw.replace("_", " ").replace("-", " ").title())
         env_keys = _ENV_KEYS.get(raw, (f"{raw.upper().replace('-', '_')}_API_KEY",))
@@ -268,6 +269,49 @@ def models_for_provider(provider_id: str) -> list[ModelSpec]:
         if len(specs) >= 40:
             break
     return specs
+
+
+_LIVE_BASES = {
+    "openai": "https://api.openai.com/v1",
+    "deepseek": "https://api.deepseek.com/v1",
+    "groq": "https://api.groq.com/openai/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
+    "together": "https://api.together.xyz/v1",
+    "mistral": "https://api.mistral.ai/v1",
+    "xai": "https://api.x.ai/v1",
+    "perplexity": "https://api.perplexity.ai",
+}
+
+
+def fetch_provider_models(
+    provider_id: str, api_key: str | None = None, base_url: str | None = None
+) -> dict[str, Any]:
+    """Fetch model ids from the provider when possible, else the LiteLLM registry."""
+    specs = models_for_provider(provider_id)
+    result = [{"id": spec.id, "name": spec.name} for spec in specs]
+    source = "registry"
+    provider = PROVIDERS.get(provider_id)
+    url = base_url or (provider.default_base_url if provider else None) or _LIVE_BASES.get(provider_id)
+    if url and api_key:
+        try:
+            import httpx
+
+            with httpx.Client(timeout=8, follow_redirects=True) as client:
+                response = client.get(
+                    f"{url.rstrip('/')}/models",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                )
+                if response.status_code == 200:
+                    live = [
+                        {"id": item["id"], "name": item["id"]}
+                        for item in (response.json().get("data") or [])
+                        if isinstance(item, dict) and item.get("id")
+                    ]
+                    if live:
+                        result, source = live[:120], "live"
+        except Exception:
+            pass
+    return {"models": result, "source": source}
 
 
 @dataclass
@@ -367,6 +411,9 @@ def all_models(
         if not available:
             continue
         specs = _codex_specs(codex_models) if provider_id == CODEX else models_for_provider(provider_id)
+        selected = (settings.get("model_selection") or {}).get(provider_id)
+        if isinstance(selected, list) and selected:
+            specs = [spec for spec in specs if spec.id in selected]
         for spec in specs:
             models.append(
                 {

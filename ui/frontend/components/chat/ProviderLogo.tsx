@@ -16,7 +16,7 @@ export default function ProviderLogo({ provider, size = 24 }: ProviderLogoProps)
   const [loaded, setLoaded] = useState(false)
   return (
     <span
-      className="relative grid shrink-0 place-items-center overflow-hidden rounded-md bg-white/[0.08] font-semibold text-white"
+      className="relative grid shrink-0 place-items-center overflow-hidden rounded-md bg-white font-semibold text-black"
       style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.36)) }}
     >
       {!loaded && <span>{initials(provider.name)}</span>}

@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Check, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  addCustomModel, clearProvider, removeCustomModel, saveProvider, updateSettings,
-  type ModelInfo, type Settings,
+  ArrowLeft, Check, Download, Loader2, Plus, Search, Trash2, X,
+} from 'lucide-react'
+import {
+  addCustomModel, clearProvider, fetchProviderModels, removeCustomModel, saveProvider,
+  updateSettings, type FetchedModel, type ModelInfo, type ProviderInfo, type Settings,
 } from '@/lib/api'
 import ModelPicker from '@/components/chat/ModelPicker'
 import ProviderLogo from '@/components/chat/ProviderLogo'
@@ -18,31 +20,57 @@ interface ChatSettingsDialogProps {
   currentModel: string
   onDefaultModelChange: (id: string) => void
   onRefresh: () => Promise<void> | void
+  initialProviderId?: string | null
 }
 
-export default function ChatSettingsDialog({
-  open, onClose, settings, models, currentModel, onDefaultModelChange, onRefresh,
-}: ChatSettingsDialogProps) {
-  const [notice, setNotice] = useState<string | null>(null)
-  const [saving, setSaving] = useState<string | null>(null)
-  const [drafts, setDrafts] = useState<Record<string, { api_key: string; base_url: string }>>({})
-  const [providerQuery, setProviderQuery] = useState('')
-  const [custom, setCustom] = useState({ name: '', model: '', provider: 'custom', api_base: '', api_key: '' })
+const ENDPOINT_PROVIDERS = new Set([
+  'custom', 'openai_like', 'lm_studio', 'lmstudio', 'ollama', 'ollama_chat',
+  'vllm', 'hosted_vllm', 'litellm_proxy', 'custom_openai',
+])
 
-  const providers = (settings?.providers ?? [])
-    .filter((provider) => provider.id !== 'codex')
-    .filter((provider) => !providerQuery.trim() || provider.name.toLowerCase().includes(providerQuery.trim().toLowerCase()))
-    .sort((a, b) => Number(b.configured) - Number(a.configured) || a.name.localeCompare(b.name))
+export default function ChatSettingsDialog({
+  open, onClose, settings, models, currentModel, onDefaultModelChange, onRefresh, initialProviderId,
+}: ChatSettingsDialogProps) {
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [modelQuery, setModelQuery] = useState('')
+  const [apiKey, setApiKey] = useState('')
+  const [baseUrl, setBaseUrl] = useState('')
+  const [fetched, setFetched] = useState<FetchedModel[]>([])
+  const [source, setSource] = useState<'live' | 'registry' | null>(null)
+  const [checked, setChecked] = useState<Set<string>>(new Set())
+  const [customModelId, setCustomModelId] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const providers = settings?.providers ?? []
+  const provider = providers.find((item) => item.id === selectedId) ?? null
+  const selection = settings?.model_selection ?? {}
 
   useEffect(() => {
-    setDrafts((current) => {
-      const next = { ...current }
-      for (const provider of providers) {
-        next[provider.id] = next[provider.id] ?? { api_key: '', base_url: provider.base_url ?? '' }
-      }
-      return next
-    })
-  }, [settings])
+    if (open && initialProviderId) setSelectedId(initialProviderId)
+  }, [open, initialProviderId])
+
+  useEffect(() => {
+    if (!open) {
+      setSelectedId(null)
+      setNotice(null)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!selectedId || !settings) return
+    setApiKey('')
+    setBaseUrl(providers.find((item) => item.id === selectedId)?.base_url ?? '')
+    const saved = selection[selectedId] ?? []
+    setChecked(new Set(saved))
+    setFetched(saved.map((id) => ({ id, name: models.find((model) => model.id === id)?.name ?? id })))
+    setSource(null)
+    setNotice(null)
+    // Reset only when the provider itself changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId])
 
   useEffect(() => {
     if (!open) return
@@ -51,6 +79,10 @@ export default function ChatSettingsDialog({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  const visibleProviders = useMemo(() => providers
+    .filter((item) => !query.trim() || item.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => Number(b.configured) - Number(a.configured) || a.name.localeCompare(b.name)), [providers, query])
+
   if (!open) return null
 
   const flash = (text: string) => {
@@ -58,78 +90,121 @@ export default function ChatSettingsDialog({
     setTimeout(() => setNotice(null), 3500)
   }
 
-  const run = async (id: string, action: () => Promise<void>) => {
-    setSaving(id)
+  const needsEndpoint = provider ? ENDPOINT_PROVIDERS.has(provider.id) || Boolean(provider.base_url) : false
+
+  const doFetch = async () => {
+    if (!provider) return
+    setLoading(true)
     try {
-      await action()
+      const result = await fetchProviderModels(provider.id, {
+        api_key: apiKey || undefined,
+        base_url: baseUrl || undefined,
+      })
+      setFetched(result.models)
+      setSource(result.source)
+      const saved = new Set(selection[provider.id] ?? [])
+      setChecked(new Set(result.models.filter((model) => saved.has(model.id)).map((model) => model.id)))
+      flash(result.source === 'live' ? `Fetched ${result.models.length} models from the API.` : `Found ${result.models.length} models in the LiteLLM catalog.`)
     } catch (error) {
       flash(String(error instanceof Error ? error.message : error))
     } finally {
-      setSaving(null)
+      setLoading(false)
     }
   }
 
-  const changeDefault = (id: string) => {
-    void run('default', async () => {
-      await updateSettings({ default_model: id })
-      onDefaultModelChange(id)
-      await onRefresh()
-      flash('Default chat model saved.')
+  const toggle = (id: string) => {
+    setChecked((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
     })
   }
 
-  const changeProvider = (providerId: string) => {
-    const draft = drafts[providerId] ?? { api_key: '', base_url: '' }
-    void run(providerId, async () => {
-      await saveProvider(providerId, { api_key: draft.api_key, base_url: draft.base_url })
-      setDrafts((current) => ({ ...current, [providerId]: { ...draft, api_key: '' } }))
-      await onRefresh()
-      flash('Provider saved.')
-    })
-  }
-
-  const removeProvider = (providerId: string) => {
-    void run(providerId, async () => {
-      await clearProvider(providerId)
-      await onRefresh()
-      flash('Saved key cleared.')
-    })
-  }
-
-  const submitCustom = () => {
-    if (!custom.model.trim()) { flash('Enter a LiteLLM model id.'); return }
-    void run('custom', async () => {
-      await addCustomModel({
-        name: custom.name,
-        model: custom.model,
-        provider: custom.provider,
-        api_base: custom.api_base || null,
-        api_key: custom.api_key || null,
+  const doSave = async () => {
+    if (!provider) return
+    setSaving(true)
+    try {
+      if (apiKey.trim() || (needsEndpoint && baseUrl.trim())) {
+        await saveProvider(provider.id, { api_key: apiKey || undefined, base_url: baseUrl || undefined })
+      }
+      const ids = fetched.filter((model) => checked.has(model.id)).map((model) => model.id)
+      await updateSettings({
+        model_selection: { ...selection, [provider.id]: ids },
+        ...(ids.length > 0 && (!currentModel || !models.some((model) => model.id === currentModel && model.provider === provider.id))
+          ? { default_model: ids[0] }
+          : {}),
       })
-      setCustom({ name: '', model: '', provider: 'custom', api_base: '', api_key: '' })
+      if (ids[0]) onDefaultModelChange(ids[0])
+      await onRefresh()
+      flash(`${provider.name} saved with ${ids.length} models.`)
+      setSelectedId(null)
+    } catch (error) {
+      flash(String(error instanceof Error ? error.message : error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const removeSaved = async () => {
+    if (!provider) return
+    setSaving(true)
+    try {
+      await clearProvider(provider.id)
+      await updateSettings({ model_selection: { ...selection, [provider.id]: [] } })
+      await onRefresh()
+      flash(`${provider.name} disconnected.`)
+      setSelectedId(null)
+    } catch (error) {
+      flash(String(error instanceof Error ? error.message : error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const addCustom = async () => {
+    if (!provider || !customModelId.trim()) return
+    setSaving(true)
+    try {
+      await addCustomModel({
+        name: customModelId.trim().split('/').pop() ?? customModelId.trim(),
+        model: customModelId.trim(),
+        provider: provider.id,
+        api_base: baseUrl || undefined,
+        api_key: apiKey || undefined,
+      })
+      setCustomModelId('')
       await onRefresh()
       flash('Custom model added.')
-    })
+    } catch (error) {
+      flash(String(error instanceof Error ? error.message : error))
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const deleteCustom = (id: string) => {
-    void run(id, async () => {
-      await removeCustomModel(id)
-      await onRefresh()
-      flash('Custom model removed.')
-    })
-  }
+  const filteredModels = fetched.filter((model) =>
+    !modelQuery.trim() || `${model.name} ${model.id}`.toLowerCase().includes(modelQuery.trim().toLowerCase()))
 
   return (
-    <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-4" onClick={onClose}>
       <div
-        className="flex max-h-[82vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#151517] shadow-2xl shadow-black/70"
+        className="flex max-h-[82vh] w-full max-w-[620px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#151517] shadow-2xl shadow-black/70"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="flex shrink-0 items-center gap-2 border-b border-white/[0.06] px-4 py-3">
+          {provider && (
+            <button onClick={() => setSelectedId(null)} title="Back to providers" className="grid h-7 w-7 place-items-center rounded-lg text-[#8b8b94] hover:bg-white/[0.06] hover:text-white">
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+          )}
           <div className="min-w-0 flex-1">
-            <h2 className="text-[13px] font-semibold text-white">Chat settings</h2>
-            <p className="text-[11px] text-[#73737c]">Models and providers for this workspace.</p>
+            <h2 className="text-[13px] font-semibold text-white">
+              {provider ? `Configure ${provider.name}` : 'Chat models'}
+            </h2>
+            <p className="truncate text-[11px] text-[#73737c]">
+              {provider ? 'Only the fields this provider needs.' : 'Connect a provider, then choose its models.'}
+            </p>
           </div>
           <button onClick={onClose} title="Close" className="grid h-7 w-7 place-items-center rounded-lg text-[#8b8b94] hover:bg-white/[0.06] hover:text-white">
             <X className="h-4 w-4" />
@@ -142,132 +217,177 @@ export default function ChatSettingsDialog({
           </div>
         )}
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-          <section className="rounded-xl border border-white/[0.07] bg-[#1a1a1d] p-3">
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">Default model</p>
-            <div className="mt-2 flex items-center gap-2">
-              <div className="rounded-lg border border-white/[0.08] bg-[#202024]">
-                <ModelPicker
-                  models={models}
-                  providers={settings?.providers ?? []}
-                  value={currentModel}
-                  onChange={changeDefault}
-                />
-              </div>
-              {saving === 'default' && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8b8b94]" />}
-            </div>
-          </section>
-
-          <section>
-            <div className="mb-2 flex items-center gap-2">
-              <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">Providers</p>
-              <span className="font-mono text-[9.5px] text-[#5e5e67]">{(settings?.providers ?? []).filter((p) => p.configured).length} connected</span>
-            </div>
-            <input
-              value={providerQuery}
-              onChange={(event) => setProviderQuery(event.target.value)}
-              placeholder="Search 190+ LiteLLM providers"
-              className="mb-2 h-7 w-full rounded-md border border-white/[0.08] bg-[#202024] px-2 text-[11px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
-            />
-            <div className="space-y-1.5">
-              {providers.map((provider) => {
-                const draft = drafts[provider.id] ?? { api_key: '', base_url: provider.base_url ?? '' }
-                return (
-                  <div key={provider.id} className="rounded-xl border border-white/[0.07] bg-[#1a1a1d] px-3 py-2">
-                    <div className="flex items-center gap-2">
-                      <ProviderLogo provider={provider} size={22} />
-                      <span className={cn('truncate text-[12px]', provider.configured ? 'text-white' : 'text-[#a1a1aa]')}>
-                        {provider.name}
-                      </span>
-                      <span className="ml-auto shrink-0 font-mono text-[9.5px] text-[#6f6f78]">
-                        {provider.key_hint ?? `${provider.model_count} models`}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 flex gap-1.5">
-                      <input
-                        type="password"
-                        value={draft.api_key}
-                        onChange={(event) => setDrafts((current) => ({ ...current, [provider.id]: { ...draft, api_key: event.target.value } }))}
-                        placeholder={provider.requires_key ? 'API key' : 'API key (optional)'}
-                        className="h-7 min-w-0 flex-1 rounded-md border border-white/[0.08] bg-[#202024] px-2 text-[11px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
-                      />
-                      <button onClick={() => changeProvider(provider.id)} className="rounded-md bg-white/[0.08] px-2 text-[11px] text-white hover:bg-white/[0.14]">Save</button>
-                      {provider.key_source === 'settings' && (
-                        <button onClick={() => removeProvider(provider.id)} title="Clear key" className="rounded-md px-1.5 text-[#8b8b94] hover:bg-white/[0.06] hover:text-white">
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                    {(provider.id === 'ollama' || provider.id === 'lmstudio' || provider.id === 'custom' || provider.base_url) && (
-                      <input
-                        value={draft.base_url}
-                        onChange={(event) => setDrafts((current) => ({ ...current, [provider.id]: { ...draft, base_url: event.target.value } }))}
-                        placeholder={provider.base_url ?? 'Base URL (optional)'}
-                        className="mt-1.5 h-7 w-full rounded-md border border-white/[0.06] bg-transparent px-2 font-mono text-[10px] text-[#a1a1aa] outline-none placeholder:text-[#4d4d55] focus:border-white/15"
-                      />
-                    )}
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {!provider ? (
+            <>
+              <section className="mb-4 rounded-xl border border-white/[0.07] bg-[#1a1a1d] p-3">
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">Default model</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#202024]">
+                    <ModelPicker
+                      models={models}
+                      providers={providers}
+                      value={currentModel}
+                      onChange={onDefaultModelChange}
+                      onConfigureProvider={setSelectedId}
+                    />
                   </div>
-                )
-              })}
-            </div>
-          </section>
+                </div>
+              </section>
 
-          <section className="rounded-xl border border-white/[0.07] bg-[#1a1a1d] p-3">
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">Custom models</p>
-            <div className="mt-2 space-y-1">
-              {(settings?.custom_models ?? []).map((entry) => (
-                <div key={entry.id} className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-2.5 py-1.5">
-                  <span className="min-w-0 flex-1 truncate text-[11.5px] text-[#ededf0]">{entry.name}</span>
-                  <span className="truncate font-mono text-[9.5px] text-[#73737c]">{entry.model}</span>
-                  <button onClick={() => deleteCustom(entry.id)} className="text-[#73737c] hover:text-white">
-                    <Trash2 className="h-3 w-3" />
+              <div className="mb-2 flex items-center gap-2">
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">Providers</p>
+                <span className="font-mono text-[9.5px] text-[#5e5e67]">{providers.filter((item) => item.configured).length} connected</span>
+              </div>
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search all LiteLLM providers"
+                className="mb-2 h-8 w-full rounded-lg border border-white/[0.08] bg-[#1f1f23] px-2.5 text-[12px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
+              />
+              <div className="space-y-1.5">
+                {visibleProviders.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => setSelectedId(item.id)}
+                    className="flex w-full items-center gap-2.5 rounded-xl border border-white/[0.07] bg-[#1a1a1d] px-3 py-2 text-left transition-colors hover:bg-white/[0.06]"
+                  >
+                    <ProviderLogo provider={item} size={24} />
+                    <span className="min-w-0 flex-1">
+                      <span className={cn('block truncate text-[12.5px]', item.configured ? 'text-white' : 'text-[#a1a1aa]')}>{item.name}</span>
+                      <span className="block truncate text-[10px] text-[#73737c]">
+                        {item.configured ? `${(selection[item.id] ?? []).length} models enabled` : `${item.model_count} available models`}
+                      </span>
+                    </span>
+                    <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', item.configured ? 'bg-white/80' : 'bg-[#5b5b63]')} />
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mb-4 flex items-center gap-3 rounded-xl border border-white/[0.07] bg-[#1a1a1d] p-3">
+                <ProviderLogo provider={provider} size={36} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-semibold text-white">{provider.name}</p>
+                  <p className="truncate text-[10.5px] text-[#8b8b94]">
+                    {provider.configured ? provider.key_hint ?? 'Connected' : 'Not connected'}
+                  </p>
+                </div>
+                {provider.configured && (
+                  <button onClick={removeSaved} disabled={saving} className="rounded-md px-2 py-1 text-[10.5px] text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white">
+                    Disconnect
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="block font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">API key</label>
+                <input
+                  type="password"
+                  value={apiKey}
+                  onChange={(event) => setApiKey(event.target.value)}
+                  placeholder={provider.configured ? 'Leave blank to keep the current key' : provider.requires_key ? 'Paste API key' : 'Optional for local models'}
+                  className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#1f1f23] px-3 text-[12px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
+                />
+                {needsEndpoint && (
+                  <>
+                    <label className="block pt-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">API endpoint</label>
+                    <input
+                      value={baseUrl}
+                      onChange={(event) => setBaseUrl(event.target.value)}
+                      placeholder={provider.base_url ?? 'https://your-endpoint/v1'}
+                      className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#1f1f23] px-3 font-mono text-[11px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
+                    />
+                  </>
+                )}
+                <button
+                  onClick={() => void doFetch()}
+                  disabled={loading}
+                  className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] text-[12px] text-white hover:bg-white/[0.12] disabled:opacity-50"
+                >
+                  {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                  Fetch models
+                </button>
+              </div>
+
+              {source && (
+                <div className="mt-4">
+                  <div className="mb-2 flex items-center gap-2">
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">
+                      {source === 'live' ? 'Models from the API' : 'Models from LiteLLM'}
+                    </p>
+                    <span className="font-mono text-[9.5px] text-[#5e5e67]">{checked.size} selected</span>
+                    <div className="ml-auto flex gap-2 text-[10.5px] text-[#a1a1aa]">
+                      <button onClick={() => setChecked(new Set(fetched.map((model) => model.id)))} className="hover:text-white">All</button>
+                      <button onClick={() => setChecked(new Set())} className="hover:text-white">None</button>
+                    </div>
+                  </div>
+                  <input
+                    value={modelQuery}
+                    onChange={(event) => setModelQuery(event.target.value)}
+                    placeholder="Filter models"
+                    className="mb-2 h-8 w-full rounded-lg border border-white/[0.08] bg-[#1f1f23] px-2.5 text-[11.5px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
+                  />
+                  <div className="max-h-[260px] space-y-1 overflow-y-auto rounded-lg border border-white/[0.06] p-1.5">
+                    {filteredModels.map((model) => (
+                      <button
+                        key={model.id}
+                        onClick={() => toggle(model.id)}
+                        className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-white/[0.06]"
+                      >
+                        <span className={cn(
+                          'grid h-4 w-4 shrink-0 place-items-center rounded border',
+                          checked.has(model.id) ? 'border-white bg-white text-black' : 'border-white/20',
+                        )}>
+                          {checked.has(model.id) && <Check className="h-3 w-3" />}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[11.5px] text-[#d4d4d8]">{model.name}</span>
+                        <span className="max-w-[45%] truncate font-mono text-[9.5px] text-[#5e5e67]">{model.id}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(provider.id === 'custom' || provider.id === 'openai_like') && (
+                <div className="mt-4 flex gap-1.5">
+                  <input
+                    value={customModelId}
+                    onChange={(event) => setCustomModelId(event.target.value)}
+                    placeholder="Custom model id, e.g. my-model"
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-white/[0.08] bg-[#1f1f23] px-2.5 font-mono text-[11px] text-white outline-none placeholder:text-[#5e5e67]"
+                  />
+                  <button onClick={() => void addCustom()} className="flex h-8 items-center gap-1 rounded-lg border border-white/[0.08] px-2 text-[11px] text-white hover:bg-white/[0.06]">
+                    <Plus className="h-3 w-3" /> Add
                   </button>
                 </div>
-              ))}
-            </div>
-            <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              <input
-                value={custom.name}
-                onChange={(event) => setCustom({ ...custom, name: event.target.value })}
-                placeholder="Name (optional)"
-                className="h-7 rounded-md border border-white/[0.08] bg-[#202024] px-2 text-[11px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
-              />
-              <input
-                value={custom.model}
-                onChange={(event) => setCustom({ ...custom, model: event.target.value })}
-                placeholder="LiteLLM model id"
-                className="h-7 rounded-md border border-white/[0.08] bg-[#202024] px-2 font-mono text-[10.5px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
-              />
-              <input
-                value={custom.api_base}
-                onChange={(event) => setCustom({ ...custom, api_base: event.target.value })}
-                placeholder="API base (optional)"
-                className="h-7 rounded-md border border-white/[0.08] bg-[#202024] px-2 font-mono text-[10px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
-              />
-              <input
-                type="password"
-                value={custom.api_key}
-                onChange={(event) => setCustom({ ...custom, api_key: event.target.value })}
-                placeholder="API key (optional)"
-                className="h-7 rounded-md border border-white/[0.08] bg-[#202024] px-2 text-[11px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
-              />
-              <button
-                onClick={submitCustom}
-                className="flex h-7 items-center justify-center gap-1.5 rounded-md border border-white/[0.08] text-[11px] text-white hover:bg-white/[0.06] sm:col-span-2"
-              >
-                {saving === 'custom' ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />} Add model
-              </button>
-            </div>
-          </section>
-          <a
-            href="https://logo.dev"
-            target="_blank"
-            rel="noreferrer"
-            className="block pt-1 text-center text-[10px] text-[#5e5e67] hover:text-[#a1a1aa]"
-          >
-            Logos provided by Logo.dev
-          </a>
+              )}
+
+              <p className="mt-4 text-[10px] text-[#5e5e67]">Keys are stored locally on this machine, never in Git.</p>
+            </>
+          )}
         </div>
+
+        {provider && (
+          <footer className="flex shrink-0 items-center gap-2 border-t border-white/[0.06] px-4 py-3">
+            <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-[#8b8b94]">{provider.name}</span>
+            <button
+              onClick={() => void doSave()}
+              disabled={saving}
+              className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-[11.5px] font-semibold text-black hover:bg-white/85 disabled:opacity-50"
+            >
+              {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Save models
+            </button>
+          </footer>
+        )}
+        {!provider && (
+          <div className="flex shrink-0 justify-center border-t border-white/[0.06] py-2">
+            <a href="https://logo.dev" target="_blank" rel="noreferrer" className="text-[10px] text-[#5e5e67] hover:text-[#a1a1aa]">
+              Logos provided by Logo.dev
+            </a>
+          </div>
+        )}
       </div>
     </div>
   )

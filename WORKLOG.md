@@ -6,6 +6,7 @@ Append new entries at the top with date, commit, and a one-line outcome. Keep th
 
 ## Latest
 
+- 2026-12-08 · pending · Removed `aiohttp_openai`; provider setup is now a focused in-dialog flow (required fields only, fetch models, tick to keep) reached from the model picker or chat settings; model selections persist in `model_selection`; logos render on a white tile so dark logos stay visible.
 - 2026-12-08 · `9dfb0fe8` · All LiteLLM providers (199) are configurable with Logo.dev branding; provider logos are downloaded into `evelyn/static/providers` and served locally at `/api/providers/{id}/logo`; the model picker shows providers first with models only for configured ones; fixed fallback initials overlapping transparent logos.
 - 2026-12-08 · `f4537863` · Chat top nav hidden (sidebar is the navigation); sidebar sections animate in with a staggered slide/fade when entering chat. Hamburger still opens the tab drawer.
 - 2026-12-08 · `a2a44100` · Model picker no longer closes when scrolled inside; configured providers sort to the top in white; chat nav shows full right-aligned tab labels; bottom-left profile/settings opens the chat settings dialog; top-right settings button removed.

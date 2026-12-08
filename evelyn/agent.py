@@ -615,6 +615,7 @@ class EvelynAgent:
         return {
             "default_model": self.settings.get("default_model"),
             "default_workspace": self.settings.get("default_workspace"),
+            "model_selection": self.settings.get("model_selection") or {},
             "profile_name": self.settings.get("profile_name"),
             "providers": self.public_providers(),
             "custom_models": [custom_public(entry) for entry in self.settings.get("custom_models") or []],
@@ -627,6 +628,7 @@ class EvelynAgent:
         *,
         default_model: str | None = None,
         default_workspace: str | None = None,
+        model_selection: dict[str, list[str]] | None = None,
         profile_name: str | None = None,
     ) -> dict[str, Any]:
         if default_model is not None:
@@ -637,6 +639,12 @@ class EvelynAgent:
             self.settings["default_workspace"] = (
                 self.resolve_workspace(default_workspace) if default_workspace else None
             )
+        if model_selection is not None:
+            self.settings["model_selection"] = {
+                str(provider_id): [str(model_id) for model_id in model_ids]
+                for provider_id, model_ids in model_selection.items()
+                if isinstance(model_ids, list) and model_ids
+            }
         if profile_name is not None:
             self.settings["profile_name"] = profile_name
         save_settings(self.settings)
