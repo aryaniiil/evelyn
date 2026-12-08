@@ -233,7 +233,7 @@ export default function SettingsScreen({
               <p className="mt-1 text-[11.5px] text-[#73737c]">Used for new conversations and the chat composer.</p>
               <div className="mt-3 flex items-center gap-2">
                 <div className="rounded-lg border border-white/[0.08] bg-[#1f1f23]">
-                  <ModelPicker models={models} value={defaultModel} onChange={changeDefault} align="left" side="bottom" />
+                  <ModelPicker models={models} value={defaultModel} onChange={changeDefault} />
                 </div>
                 {saving === 'default' && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#73737c]" />}
                 <button onClick={() => void onRefresh()} className="ml-auto flex items-center gap-1.5 text-[11px] text-[#8b8b94] hover:text-white">

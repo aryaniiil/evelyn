@@ -214,7 +214,7 @@ def all_models(
         api_key, _ = provider_credentials(spec.provider, settings)
         if spec.provider == CODEX:
             available = codex_ready
-            reason = None if available else "Sign in to Codex in Settings"
+            reason = None if available else "Connect Codex in Settings"
         else:
             available = bool(api_key) or not provider.requires_key
             reason = None if available else f"Connect {provider.name} in Settings"
@@ -258,6 +258,9 @@ def all_models(
             continue
         seen.add(model["id"])
         unique.append(model)
+    # No engine gets a privileged position in the picker: providers are listed
+    # alphabetically, with custom models mixed in by their provider name.
+    unique.sort(key=lambda model: (model["provider_name"].lower(), model["name"].lower()))
     return unique
 
 
@@ -266,21 +269,12 @@ def default_model_id(settings: dict[str, Any], models: list[dict[str, Any]]) -> 
     ids = {model["id"] for model in models}
     if configured and configured in ids:
         return configured
-    # Prefer Codex when signed in, then a configured cloud provider, then a
-    # local server, and finally fall back to Codex so the UI guides sign-in.
-    available = [model for model in models if model["available"]]
-    for model in available:
-        if model["provider"] == CODEX:
+    # No engine is privileged. Pick the first ready model in the neutral,
+    # alphabetically sorted catalog, or leave the choice to the user.
+    for model in models:
+        if model["available"]:
             return model["id"]
-    for model in available:
-        if model["provider"] not in ("ollama", "lmstudio"):
-            return model["id"]
-    codex_models = [model for model in models if model["provider"] == CODEX]
-    if codex_models:
-        return codex_models[0]["id"]
-    if available:
-        return available[0]["id"]
-    return models[0]["id"] if models else None
+    return None
 
 
 def resolve_model(model_id: str | None, settings: dict[str, Any], fallback: str | None = None) -> ResolvedModel:

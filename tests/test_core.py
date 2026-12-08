@@ -2,6 +2,7 @@
 
 import asyncio
 import importlib
+from typing import Any
 
 import pytest
 
@@ -44,12 +45,24 @@ def test_model_resolution_for_codex_and_litellm() -> None:
     assert litellm.provider == "anthropic"
 
 
-def test_default_model_prefers_codex_over_a_local_server() -> None:
+def test_default_model_has_no_codex_bias() -> None:
     settings = {"providers": {}, "custom_models": []}
     models = all_models(settings, [{"id": "gpt-6.1-sol", "name": "GPT-6.1-Sol"}], False)
-    # Ollama is "available" without a key, but Codex should still be the default
-    # so the UI can guide the user through sign-in.
-    assert default_model_id(settings, models) == "codex/gpt-6.1-sol"
+    # Codex is not signed in, so it must not become the default. The first
+    # ready model in the neutral ordering wins (local Ollama needs no key).
+    default = default_model_id(settings, models)
+    assert default is not None and default.startswith("ollama/")
+    assert providers_sorted(models) == sorted(
+        providers_sorted(models), key=lambda name: name.lower()
+    )
+
+
+def providers_sorted(models: list[dict[str, Any]]) -> list[str]:
+    seen: list[str] = []
+    for model in models:
+        if model["provider_name"] not in seen:
+            seen.append(model["provider_name"])
+    return seen
 
 
 def test_thread_store_round_trip(tmp_path, monkeypatch) -> None:

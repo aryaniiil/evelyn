@@ -15,6 +15,7 @@ import {
   health, listModels, listThreads, runTurn, updateSettings, updateThread,
   type ModelInfo, type Settings as SettingsBody, type ThreadMessage, type ThreadSummary,
 } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 const NAV: NavItem[] = [
   { id: 'home', label: 'Home', icon: <House className="h-[18px] w-[18px]" /> },
@@ -251,36 +252,36 @@ export default function App() {
     onQuery: setQuery,
   }
 
-  if (view === 'chat') {
-    return (
-      <ChatView
-        threads={threads}
-        activeThread={activeThread}
-        messages={messages}
-        models={models}
-        model={currentModel}
-        onModelChange={changeModel}
-        onSend={send}
-        busy={busy}
-        onNew={newChat}
-        onSelect={selectThread}
-        onDelete={removeThread}
-        onNavigate={setView}
-        onManageModels={() => setView('profile')}
-        navItems={NAV}
-        navGroups={GROUPS}
-        workspace={workspace}
-        onWorkspaceChange={changeWorkspace}
-        onSetDefaultWorkspace={setDefaultWorkspace}
-        profileName={profileName}
-        online={online}
-      />
-    )
-  }
-
+  const isChat = view === 'chat'
   const placeholder = PLACEHOLDERS[view]
 
-  return (
+  const chatShell = (
+    <ChatView
+      threads={threads}
+      activeThread={activeThread}
+      messages={messages}
+      models={models}
+      model={currentModel}
+      onModelChange={changeModel}
+      onSend={send}
+      busy={busy}
+      onNew={newChat}
+      onSelect={selectThread}
+      onDelete={removeThread}
+      onNavigate={setView}
+      settings={settings}
+      onRefresh={refresh}
+      navItems={NAV}
+      navGroups={GROUPS}
+      workspace={workspace}
+      onWorkspaceChange={changeWorkspace}
+      onSetDefaultWorkspace={setDefaultWorkspace}
+      profileName={profileName}
+      online={online}
+    />
+  )
+
+  const normalShell = (
     <div className="flex h-full bg-[#000000]">
       <Sidebar {...shellProps} groups={GROUPS} />
       <main className="flex min-w-0 flex-1 flex-col bg-[#121214]">
@@ -313,6 +314,29 @@ export default function App() {
           ) : null}
         </div>
       </main>
+    </div>
+  )
+
+  return (
+    <div className="relative h-full overflow-hidden bg-[#000000]">
+      <div
+        aria-hidden={isChat}
+        className={cn(
+          'absolute inset-0 transition-all duration-[380ms] ease-out',
+          isChat ? 'pointer-events-none -translate-x-6 opacity-0' : 'translate-x-0 opacity-100',
+        )}
+      >
+        {normalShell}
+      </div>
+      <div
+        aria-hidden={!isChat}
+        className={cn(
+          'absolute inset-0 transition-all duration-[380ms] ease-out',
+          isChat ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-6 opacity-0',
+        )}
+      >
+        {chatShell}
+      </div>
     </div>
   )
 }

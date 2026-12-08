@@ -2,13 +2,15 @@
 
 import { useState } from 'react'
 import { AlertTriangle, FolderOpen, Menu, Plus, Settings2 } from 'lucide-react'
-import type { ModelInfo, ThreadMessage, ThreadSummary } from '@/lib/api'
+import type { ModelInfo, Settings, ThreadMessage, ThreadSummary } from '@/lib/api'
 import type { NavItem } from '@/components/Sidebar'
 import ConversationSidebar from '@/components/chat/ConversationSidebar'
 import MessageList from '@/components/chat/MessageList'
 import Composer from '@/components/chat/Composer'
 import NavDrawer from '@/components/chat/NavDrawer'
 import WorkspacePicker from '@/components/chat/WorkspacePicker'
+import ChatSettingsDialog from '@/components/chat/ChatSettingsDialog'
+import { cn } from '@/lib/utils'
 
 interface ChatViewProps {
   threads: ThreadSummary[]
@@ -23,7 +25,8 @@ interface ChatViewProps {
   onSelect: (id: string) => void
   onDelete: (id: string) => void
   onNavigate: (id: string) => void
-  onManageModels: () => void
+  settings: Settings | null
+  onRefresh: () => Promise<void> | void
   navItems: NavItem[]
   navGroups: { title: string; ids: string[] }[]
   workspace: string
@@ -40,11 +43,13 @@ function folderName(path: string | null | undefined): string {
 
 export default function ChatView({
   threads, activeThread, messages, models, model, onModelChange, onSend, busy,
-  onNew, onSelect, onDelete, onNavigate, onManageModels, navItems, navGroups,
+  onNew, onSelect, onDelete, onNavigate, settings, onRefresh, navItems, navGroups,
   workspace, onWorkspaceChange, onSetDefaultWorkspace, profileName, online,
 }: ChatViewProps) {
   const [navOpen, setNavOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const openChatSettings = () => setSettingsOpen(true)
   const selectedModel = models.find((item) => item.id === model)
   const empty = messages.length === 0
 
@@ -52,7 +57,7 @@ export default function ChatView({
     <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[11.5px] text-[#d4d4d8]">
       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
       <span className="min-w-0 flex-1 truncate">{selectedModel.reason ?? 'This model needs setup.'}</span>
-      <button onClick={onManageModels} className="shrink-0 text-white underline underline-offset-2">
+      <button onClick={openChatSettings} className="shrink-0 text-white underline underline-offset-2">
         Open settings
       </button>
     </div>
@@ -88,6 +93,24 @@ export default function ChatView({
             {activeThread?.title ?? 'New chat'}
           </span>
 
+          <nav className="ml-2 hidden min-w-0 items-center gap-0.5 overflow-x-auto lg:flex">
+            {navItems.map((item, index) => (
+              <button
+                key={item.id}
+                onClick={() => onNavigate(item.id)}
+                title={item.label}
+                aria-label={item.label}
+                className={cn(
+                  'nav-shift-in grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors',
+                  item.id === 'chat' ? 'bg-white/[0.1] text-white' : 'text-[#8b8b94] hover:bg-white/[0.06] hover:text-white',
+                )}
+                style={{ animationDelay: `${index * 25}ms` }}
+              >
+                {item.icon}
+              </button>
+            ))}
+          </nav>
+
           <button
             onClick={() => setPickerOpen(true)}
             title={`Workspace: ${workspace}`}
@@ -101,7 +124,7 @@ export default function ChatView({
             <button onClick={onNew} title="New chat" className="grid h-8 w-8 place-items-center rounded-lg text-[#9a9aa3] hover:bg-white/[0.06] hover:text-white md:hidden">
               <Plus className="h-4 w-4" />
             </button>
-            <button onClick={() => onNavigate('profile')} title="Settings" className="grid h-8 w-8 place-items-center rounded-lg text-[#9a9aa3] hover:bg-white/[0.06] hover:text-white">
+            <button onClick={openChatSettings} title="Chat settings" className="grid h-8 w-8 place-items-center rounded-lg text-[#9a9aa3] hover:bg-white/[0.06] hover:text-white">
               <Settings2 className="h-4 w-4" />
             </button>
           </div>
@@ -138,7 +161,7 @@ export default function ChatView({
                 models={models}
                 model={model}
                 onModelChange={onModelChange}
-                onManageModels={onManageModels}
+                onManageModels={openChatSettings}
                 onPickWorkspace={() => setPickerOpen(true)}
               />
             </div>
@@ -164,7 +187,7 @@ export default function ChatView({
                   models={models}
                   model={model}
                   onModelChange={onModelChange}
-                  onManageModels={onManageModels}
+                  onManageModels={openChatSettings}
                   onPickWorkspace={() => setPickerOpen(true)}
                 />
               </div>
@@ -192,6 +215,16 @@ export default function ChatView({
         onSelect={onWorkspaceChange}
         onClose={() => setPickerOpen(false)}
         onSetDefault={onSetDefaultWorkspace}
+      />
+
+      <ChatSettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={settings}
+        models={models}
+        currentModel={model}
+        onDefaultModelChange={onModelChange}
+        onRefresh={onRefresh}
       />
     </div>
   )
