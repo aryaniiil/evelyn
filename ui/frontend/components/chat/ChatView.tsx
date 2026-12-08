@@ -10,7 +10,6 @@ import Composer from '@/components/chat/Composer'
 import NavDrawer from '@/components/chat/NavDrawer'
 import WorkspacePicker from '@/components/chat/WorkspacePicker'
 import ChatSettingsDialog from '@/components/chat/ChatSettingsDialog'
-import { cn } from '@/lib/utils'
 
 interface ChatViewProps {
   threads: ThreadSummary[]
@@ -33,6 +32,7 @@ interface ChatViewProps {
   onWorkspaceChange: (path: string) => void
   onSetDefaultWorkspace: (path: string) => void
   profileName: string
+  active: boolean
 }
 
 function folderName(path: string | null | undefined): string {
@@ -43,7 +43,7 @@ function folderName(path: string | null | undefined): string {
 export default function ChatView({
   threads, activeThread, messages, models, model, onModelChange, onSend, busy,
   onNew, onSelect, onDelete, onNavigate, settings, onRefresh, navItems, navGroups,
-  workspace, onWorkspaceChange, onSetDefaultWorkspace, profileName,
+  workspace, onWorkspaceChange, onSetDefaultWorkspace, profileName, active,
 }: ChatViewProps) {
   const [navOpen, setNavOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -73,6 +73,7 @@ export default function ChatView({
           onDelete={onDelete}
           onChatSettings={openChatSettings}
           profileName={profileName}
+          active={active}
         />
       </div>
 
@@ -90,24 +91,6 @@ export default function ChatView({
           <span className="truncate text-[13px] font-medium text-[#ededf0]">
             {activeThread?.title ?? 'New chat'}
           </span>
-
-          <nav className="ml-auto hidden max-w-[58%] min-w-0 items-center gap-0.5 overflow-x-auto md:flex">
-            {navItems.map((item, index) => (
-              <button
-                key={item.id}
-                onClick={() => onNavigate(item.id)}
-                title={item.label}
-                className={cn(
-                  'nav-shift-in flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11.5px] transition-colors',
-                  item.id === 'chat' ? 'bg-white/[0.1] text-white' : 'text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white',
-                )}
-                style={{ animationDelay: `${index * 25}ms` }}
-              >
-                {item.icon}
-                <span className="whitespace-nowrap">{item.label}</span>
-              </button>
-            ))}
-          </nav>
 
           <button
             onClick={() => setPickerOpen(true)}

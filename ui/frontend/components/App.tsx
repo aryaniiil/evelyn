@@ -267,6 +267,7 @@ export default function App() {
       onWorkspaceChange={changeWorkspace}
       onSetDefaultWorkspace={setDefaultWorkspace}
       profileName={profileName}
+      active={isChat}
     />
   )
 

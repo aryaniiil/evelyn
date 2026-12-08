@@ -13,6 +13,7 @@ interface ConversationSidebarProps {
   onDelete: (id: string) => void
   onChatSettings: () => void
   profileName: string
+  active: boolean
 }
 
 function groupLabel(timestamp: number): string {
@@ -27,7 +28,7 @@ function groupLabel(timestamp: number): string {
 }
 
 export default function ConversationSidebar({
-  threads, activeId, onSelect, onNew, onDelete, onChatSettings, profileName,
+  threads, activeId, onSelect, onNew, onDelete, onChatSettings, profileName, active,
 }: ConversationSidebarProps) {
   const [query, setQuery] = useState('')
 
@@ -46,11 +47,17 @@ export default function ConversationSidebar({
 
   return (
     <aside className="flex h-full w-[264px] shrink-0 flex-col border-r border-white/[0.06] bg-[#141416]">
-      <div className="flex h-[54px] shrink-0 items-center gap-2 px-4">
+      <div
+        className={cn('flex h-[54px] shrink-0 items-center gap-2 px-4', active && 'sidebar-in')}
+        style={{ animationDelay: '40ms' }}
+      >
         <img src="/assets/wordmark.png" alt="Evelyn" className="h-6 w-auto object-contain invert" />
       </div>
 
-      <div className="shrink-0 px-3 pb-2">
+      <div
+        className={cn('shrink-0 px-3 pb-2', active && 'sidebar-in')}
+        style={{ animationDelay: '90ms' }}
+      >
         <button
           onClick={onNew}
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-2.5 text-[13px] font-semibold text-black transition-colors hover:bg-white/85"
@@ -59,7 +66,10 @@ export default function ConversationSidebar({
         </button>
       </div>
 
-      <div className="shrink-0 px-3 pb-1">
+      <div
+        className={cn('shrink-0 px-3 pb-1', active && 'sidebar-in')}
+        style={{ animationDelay: '140ms' }}
+      >
         <label className="flex h-8 items-center gap-2 rounded-lg bg-white/[0.04] px-2.5">
           <Search className="h-3.5 w-3.5 text-[#6f6f78]" />
           <input
@@ -71,7 +81,10 @@ export default function ConversationSidebar({
         </label>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      <div
+        className={cn('min-h-0 flex-1 overflow-y-auto px-2 pb-3', active && 'sidebar-in')}
+        style={{ animationDelay: '190ms' }}
+      >
         {threads.length === 0 && (
           <div className="px-3 py-8 text-center">
             <MessageSquare className="mx-auto mb-2 h-5 w-5 text-[#4d4d55]" />
@@ -108,7 +121,10 @@ export default function ConversationSidebar({
         ))}
       </div>
 
-      <div className="shrink-0 border-t border-white/[0.06] p-2.5">
+      <div
+        className={cn('shrink-0 border-t border-white/[0.06] p-2.5', active && 'sidebar-in')}
+        style={{ animationDelay: '250ms' }}
+      >
         <button
           onClick={onChatSettings}
           title="Chat settings"
