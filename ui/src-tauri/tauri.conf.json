@@ -5,6 +5,7 @@
   "identifier": "com.evelyn.app",
   "build": {
     "frontendDist": "../frontend/out",
+    "beforeDevCommand": "npm run dev:ui",
     "devUrl": "http://localhost:3000"
   },
   "app": {

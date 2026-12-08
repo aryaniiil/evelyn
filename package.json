@@ -8,7 +8,8 @@
     "dev": "python -m uvicorn evelyn.server:app --host 127.0.0.1 --port 8787",
     "dev:ui": "npm --prefix ui/frontend run dev",
     "build:ui": "npm --prefix ui/frontend run build",
-    "tauri:dev": "tauri dev --manifest-path ui/src-tauri/Cargo.toml",
+    "tauri": "tauri dev --config ui/src-tauri/tauri.conf.json",
+    "tauri:dev": "tauri dev --config ui/src-tauri/tauri.conf.json",
     "test": "python -m pytest -q tests"
   },
   "devDependencies": {

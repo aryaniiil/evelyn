@@ -416,7 +416,7 @@ class EvelynAgent:
         del self.threads[thread_id]
         self._save_threads()
 
-    def update_thread(
+    async def update_thread(
         self,
         thread_id: str,
         *,
@@ -425,8 +425,11 @@ class EvelynAgent:
         workspace: str | None = None,
     ) -> ThreadRecord:
         record = self.get_thread(thread_id)
+        renamed = False
         if title is not None:
-            record.title = title.strip() or record.title
+            new_title = title.strip() or record.title
+            renamed = new_title != record.title
+            record.title = new_title
         if model:
             record.model = model
             try:
@@ -437,6 +440,14 @@ class EvelynAgent:
             record.workspace = self.resolve_workspace(workspace)
         record.updated_at = time.time()
         self._save_threads()
+        # Codex supports native thread names; keep the SDK thread in sync.
+        if renamed and record.remote_id:
+            try:
+                await self.start()
+                thread = await self.codex.thread_resume(record.remote_id, cwd=self.workspace_for(record))
+                await thread.set_name(record.title)
+            except Exception:
+                pass
         return record
 
     # -------------------------------------------------------------------- Runs
@@ -521,6 +532,11 @@ class EvelynAgent:
                 cwd=workspace, sandbox=Sandbox.workspace_write, model=model
             )
             record.remote_id = thread.id
+        if record.title and record.title != "New conversation":
+            try:
+                await thread.set_name(record.title)
+            except Exception:
+                pass
         result = await thread.run(prompt)
         error = str(result.error) if result.error is not None else None
         if error and not result.final_response:

@@ -23,6 +23,7 @@ interface ChatViewProps {
   onNew: () => void
   onSelect: (id: string) => void
   onDelete: (id: string) => void
+  onRename: (id: string, title: string) => void
   onNavigate: (id: string) => void
   settings: Settings | null
   onRefresh: () => Promise<void> | void
@@ -42,7 +43,7 @@ function folderName(path: string | null | undefined): string {
 
 export default function ChatView({
   threads, activeThread, messages, models, model, onModelChange, onSend, busy,
-  onNew, onSelect, onDelete, onNavigate, settings, onRefresh, navItems, navGroups,
+  onNew, onSelect, onDelete, onRename, onNavigate, settings, onRefresh, navItems, navGroups,
   workspace, onWorkspaceChange, onSetDefaultWorkspace, profileName, active,
 }: ChatViewProps) {
   const [navOpen, setNavOpen] = useState(false)
@@ -75,6 +76,7 @@ export default function ChatView({
           onSelect={onSelect}
           onNew={onNew}
           onDelete={onDelete}
+          onRename={onRename}
           onChatSettings={openChatSettings}
           profileName={profileName}
           active={active}

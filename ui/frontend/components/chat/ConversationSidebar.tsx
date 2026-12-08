@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { MessageSquare, Plus, Search, Settings, Trash2 } from 'lucide-react'
+import { FolderGit2, MessageSquare, Pencil, Plus, Search, Settings, Trash2 } from 'lucide-react'
 import type { ThreadSummary } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -11,39 +11,48 @@ interface ConversationSidebarProps {
   onSelect: (id: string) => void
   onNew: () => void
   onDelete: (id: string) => void
+  onRename: (id: string, title: string) => void
   onChatSettings: () => void
   profileName: string
   active: boolean
 }
 
-function groupLabel(timestamp: number): string {
-  const date = new Date(timestamp * 1000)
-  const now = new Date()
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  const time = date.getTime()
-  if (time >= startOfToday) return 'Today'
-  if (time >= startOfToday - 86400000) return 'Yesterday'
-  if (time >= startOfToday - 7 * 86400000) return 'Previous 7 days'
-  return 'Older'
-}
-
 export default function ConversationSidebar({
-  threads, activeId, onSelect, onNew, onDelete, onChatSettings, profileName, active,
+  threads, activeId, onSelect, onNew, onDelete, onRename, onChatSettings, profileName, active,
 }: ConversationSidebarProps) {
   const [query, setQuery] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
 
   const groups = useMemo(() => {
     const needle = query.trim().toLowerCase()
     const filtered = threads.filter((thread) => !needle || thread.title.toLowerCase().includes(needle))
     const map = new Map<string, ThreadSummary[]>()
     for (const thread of filtered) {
-      const label = groupLabel(thread.updated_at)
-      const list = map.get(label) ?? []
+      const key = thread.workspace || ''
+      const list = map.get(key) ?? []
       list.push(thread)
-      map.set(label, list)
+      map.set(key, list)
     }
     return [...map.entries()]
+      .map(([path, list]) => ({
+        path,
+        name: path ? (path.split(/[\\/]/).filter(Boolean).pop() ?? path) : 'No workspace',
+        threads: [...list].sort((a, b) => b.updated_at - a.updated_at),
+      }))
+      .sort((a, b) => b.threads[0].updated_at - a.threads[0].updated_at)
   }, [threads, query])
+
+  const startRename = (thread: ThreadSummary) => {
+    setEditingId(thread.id)
+    setDraft(thread.title)
+  }
+
+  const commitRename = (id: string) => {
+    const title = draft.trim()
+    if (title) onRename(id, title)
+    setEditingId(null)
+  }
 
   return (
     <aside className="flex h-full w-[264px] shrink-0 flex-col border-r border-white/[0.06] bg-[#141416]">
@@ -92,29 +101,60 @@ export default function ConversationSidebar({
             <p className="mt-1 text-[11px] text-[#56565e]">Start a new chat to see it here.</p>
           </div>
         )}
-        {groups.map(([label, groupThreads]) => (
-          <div key={label} className="mb-1">
-            <p className="px-2 pb-1 pt-3 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5e5e67]">{label}</p>
-            {groupThreads.map((thread) => (
+        {groups.map((group) => (
+          <div key={group.path || '__none'} className="mb-2">
+            <div className="flex items-center gap-1.5 px-2 pb-1 pt-3" title={group.path || undefined}>
+              <FolderGit2 className="h-3 w-3 shrink-0 text-[#6f6f78]" />
+              <span className="min-w-0 flex-1 truncate font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">
+                {group.name}
+              </span>
+              <span className="font-mono text-[9.5px] text-[#56565e]">{group.threads.length}</span>
+            </div>
+            {group.threads.map((thread) => (
               <div key={thread.id} className="group relative">
-                <button
-                  onClick={() => onSelect(thread.id)}
-                  className={cn(
-                    'flex w-full flex-col gap-0.5 rounded-lg py-2 pl-2.5 pr-8 text-left transition-colors',
-                    activeId === thread.id
-                      ? 'bg-white/[0.08] text-white'
-                      : 'text-[#b8b8bf] hover:bg-white/[0.04] hover:text-white',
-                  )}
-                >
-                  <span className="truncate text-[12.5px]">{thread.title}</span>
-                </button>
-                <button
-                  onClick={(event) => { event.stopPropagation(); onDelete(thread.id) }}
-                  title="Delete chat"
-                  className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 rounded-md p-1.5 text-[#6f6f78] hover:bg-white/[0.08] hover:text-white group-hover:block"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                {editingId === thread.id ? (
+                  <input
+                    autoFocus
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onBlur={() => commitRename(thread.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') commitRename(thread.id)
+                      if (event.key === 'Escape') setEditingId(null)
+                    }}
+                    className="mb-0.5 w-full rounded-lg border border-white/15 bg-[#202024] px-2.5 py-1.5 text-[12.5px] text-white outline-none"
+                  />
+                ) : (
+                  <button
+                    onClick={() => onSelect(thread.id)}
+                    onDoubleClick={() => startRename(thread)}
+                    title={thread.title}
+                    className={cn(
+                      'flex w-full items-center rounded-lg py-2 pl-2.5 pr-14 text-left text-[12.5px] transition-colors',
+                      activeId === thread.id
+                        ? 'bg-white/[0.08] text-white'
+                        : 'text-[#b8b8bf] hover:bg-white/[0.04] hover:text-white',
+                    )}
+                  >
+                    <span className="truncate">{thread.title}</span>
+                  </button>
+                )}
+                <div className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md bg-[#141416]/90 group-hover:flex">
+                  <button
+                    onClick={() => startRename(thread)}
+                    title="Rename chat"
+                    className="rounded-md p-1.5 text-[#6f6f78] hover:bg-white/[0.08] hover:text-white"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                  <button
+                    onClick={() => onDelete(thread.id)}
+                    title="Delete chat"
+                    className="rounded-md p-1.5 text-[#6f6f78] hover:bg-white/[0.08] hover:text-white"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

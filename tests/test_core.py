@@ -48,11 +48,10 @@ def test_model_resolution_for_codex_and_litellm() -> None:
 def test_default_model_has_no_codex_bias() -> None:
     settings = {"providers": {}, "custom_models": []}
     models = all_models(settings, [{"id": "gpt-6.1-sol", "name": "GPT-6.1-Sol"}], False)
-    # Codex is not signed in, so it must not become the default and its models
-    # must be hidden. With no keys, only no-key local providers are listed.
-    default = default_model_id(settings, models)
-    assert default is not None and not default.startswith("codex/")
-    assert all(not model["id"].startswith("codex/") for model in models)
+    # Codex is not signed in and no provider keys exist, so no individual
+    # models are exposed at all and there is no default to bias toward Codex.
+    assert models == []
+    assert default_model_id(settings, models) is None
     assert providers_sorted(models) == sorted(
         providers_sorted(models), key=lambda name: name.lower()
     )
@@ -138,7 +137,7 @@ def test_workspace_browsing_and_thread_workspace(tmp_path, monkeypatch) -> None:
     assert thread.workspace == str(project.resolve())
     assert agent.workspace_for(thread) == str(project.resolve())
 
-    updated = agent.update_thread(thread.id, workspace=str(tmp_path))
+    updated = asyncio.run(agent.update_thread(thread.id, workspace=str(tmp_path)))
     assert updated.workspace == str(tmp_path.resolve())
 
     with pytest.raises(ValueError, match="does not exist"):

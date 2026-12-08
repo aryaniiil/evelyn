@@ -167,6 +167,15 @@ export default function App() {
     }
   }, [activeThreadId])
 
+  const renameThread = useCallback(async (id: string, title: string) => {
+    setThreads((current) => current.map((thread) => thread.id === id ? { ...thread, title } : thread))
+    try {
+      await updateThread(id, { title })
+    } catch {
+      void refreshThreads()
+    }
+  }, [refreshThreads])
+
   const send = useCallback(async (text: string) => {
     const prompt = text.trim()
     if (!prompt || busy) return
@@ -258,6 +267,7 @@ export default function App() {
       onNew={newChat}
       onSelect={selectThread}
       onDelete={removeThread}
+      onRename={renameThread}
       onNavigate={setView}
       settings={settings}
       onRefresh={refresh}

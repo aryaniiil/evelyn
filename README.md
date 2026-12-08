@@ -18,7 +18,9 @@ python -m evelyn.cli --list-models
 - Open **Settings → Models** in the app to pick a default model, connect providers, or add a custom LiteLLM model.
 - **Codex** uses an existing Codex/ChatGPT login, the in-app *Sign in with ChatGPT* device flow, or `CODEX_API_KEY`.
 - Other providers use their API key from Settings or the environment (`.env`). Copy `.env.example` to `.env` and fill in only what you use; never commit it.
-- All providers known to LiteLLM (199) can be configured from **Settings → Models** or the chat settings dialog. Provider logos are bundled under `evelyn/static/providers/` and served by the API at `/api/providers/{id}/logo`; refresh them with `python scripts/download_provider_logos.py` using `LOGO_DEV_PUBLISHABLE_KEY`.
+- The enabled provider set is deliberately small: OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, xAI, Groq, Together AI, Fireworks AI, Cerebras, Mistral AI, Alibaba Qwen (DashScope), Moonshot AI (Kimi), Zhipu AI (Z.ai) and Hugging Face Router — plus Codex and a custom OpenAI-compatible endpoint. Each uses the documented base URL and env key shown in `.env.example`. Provider logos are bundled under `evelyn/static/providers/` and served by the API at `/api/providers/{id}/logo`.
+- Chats can be renamed from the sidebar (pencil on hover or double-click the title) and are grouped by their workspace/project folder. Codex thread names are kept in sync via `thread.set_name()`.
+- `npm run tauri` launches the desktop window; it starts the Next dev server automatically.
 - Use **Change folder** on Home, the folder button in the chat composer, or **Settings → Workspace → Change folder** to pick the workspace. Each conversation stores its own folder; Codex runs with it as the working directory. Defaults are saved in `~/.evelyn/settings.json`.
 - Settings and conversation history are stored in `~/.evelyn/` (`settings.json`, `threads.json`). Override with `EVELYN_CONFIG_DIR`.
 - The UI is monochrome by design; no color accents are used.

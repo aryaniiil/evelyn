@@ -62,7 +62,8 @@ export default function ChatSettingsDialog({
   useEffect(() => {
     if (!selectedId || !settings) return
     setApiKey('')
-    setBaseUrl(providers.find((item) => item.id === selectedId)?.base_url ?? '')
+    const item = providers.find((entry) => entry.id === selectedId)
+    setBaseUrl(item?.base_url || item?.api_base || '')
     const saved = selection[selectedId] ?? []
     setChecked(new Set(saved))
     setFetched(saved.map((id) => ({ id, name: models.find((model) => model.id === id)?.name ?? id })))
@@ -292,7 +293,9 @@ export default function ChatSettingsDialog({
                 />
                 {needsEndpoint && (
                   <>
-                    <label className="block pt-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">API endpoint</label>
+                    <label className="block pt-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">
+                      API endpoint {provider.api_base ? '(from LiteLLM)' : ''}
+                    </label>
                     <input
                       value={baseUrl}
                       onChange={(event) => setBaseUrl(event.target.value)}

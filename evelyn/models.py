@@ -57,31 +57,45 @@ class Provider:
     logo_domain: str | None = None
 
 
+# Deliberately small starting set. Codex remains the agentic SDK runtime, and
+# `custom` covers local OpenAI-compatible endpoints; everything else is out
+# until it is explicitly added here.
 PROVIDERS: dict[str, Provider] = {
     "codex": Provider(
         "codex", "Codex", "codex", ("CODEX_API_KEY",), requires_key=False,
-        hint="Uses your Codex / ChatGPT login, or CODEX_API_KEY.", logo_domain="openai.com",
+        hint="Uses your Codex / ChatGPT login, or CODEX_API_KEY.",
+        logo_domain="openai.com",
     ),
-    "openai": Provider("openai", "OpenAI", "litellm", ("OPENAI_API_KEY",), logo_domain="openai.com"),
-    "anthropic": Provider("anthropic", "Anthropic", "litellm", ("ANTHROPIC_API_KEY",), logo_domain="anthropic.com"),
-    "gemini": Provider("gemini", "Google Gemini", "litellm", ("GEMINI_API_KEY", "GOOGLE_API_KEY"), logo_domain="google.com"),
-    "deepseek": Provider("deepseek", "DeepSeek", "litellm", ("DEEPSEEK_API_KEY",), logo_domain="deepseek.com"),
-    "groq": Provider("groq", "Groq", "litellm", ("GROQ_API_KEY",), logo_domain="groq.com"),
-    "mistral": Provider("mistral", "Mistral", "litellm", ("MISTRAL_API_KEY",), logo_domain="mistral.ai"),
-    "openrouter": Provider("openrouter", "OpenRouter", "litellm", ("OPENROUTER_API_KEY",), logo_domain="openrouter.ai"),
-    "xai": Provider("xai", "xAI", "litellm", ("XAI_API_KEY",), logo_domain="x.ai"),
-    "together": Provider("together", "Together AI", "litellm", ("TOGETHER_API_KEY", "TOGETHER_AI_API_KEY"), logo_domain="together.ai"),
-    "perplexity": Provider("perplexity", "Perplexity", "litellm", ("PERPLEXITY_API_KEY", "PPLX_API_KEY"), logo_domain="perplexity.ai"),
-    "ollama": Provider(
-        "ollama", "Ollama (local)", "litellm", (), "http://localhost:11434",
-        requires_key=False, hint="Run `ollama serve`; model IDs must exist locally.",
-        logo_domain="ollama.com",
-    ),
-    "lmstudio": Provider(
-        "lmstudio", "LM Studio (local)", "litellm", (), "http://localhost:1234/v1",
-        requires_key=False, hint="Start the LM Studio local server and load a model.",
-        logo_domain="lmstudio.ai",
-    ),
+    "openai": Provider("openai", "OpenAI", "litellm", ("OPENAI_API_KEY",),
+                       "https://api.openai.com/v1", logo_domain="openai.com"),
+    "anthropic": Provider("anthropic", "Anthropic", "litellm", ("ANTHROPIC_API_KEY",),
+                          "https://api.anthropic.com/v1", logo_domain="anthropic.com"),
+    "gemini": Provider("gemini", "Google Gemini", "litellm", ("GEMINI_API_KEY",),
+                       "https://generativelanguage.googleapis.com/v1beta/openai", logo_domain="google.com"),
+    "openrouter": Provider("openrouter", "OpenRouter", "litellm", ("OPENROUTER_API_KEY",),
+                           "https://openrouter.ai/api/v1", logo_domain="openrouter.ai"),
+    "deepseek": Provider("deepseek", "DeepSeek", "litellm", ("DEEPSEEK_API_KEY",),
+                         "https://api.deepseek.com/v1", logo_domain="deepseek.com"),
+    "xai": Provider("xai", "xAI (Grok)", "litellm", ("XAI_API_KEY",),
+                    "https://api.x.ai/v1", logo_domain="x.ai"),
+    "groq": Provider("groq", "Groq", "litellm", ("GROQ_API_KEY",),
+                     "https://api.groq.com/openai/v1", logo_domain="groq.com"),
+    "together": Provider("together", "Together AI", "litellm", ("TOGETHER_API_KEY",),
+                         "https://api.together.xyz/v1", logo_domain="together.ai"),
+    "fireworks_ai": Provider("fireworks_ai", "Fireworks AI", "litellm", ("FIREWORKS_API_KEY",),
+                             "https://api.fireworks.ai/inference/v1", logo_domain="fireworks.ai"),
+    "cerebras": Provider("cerebras", "Cerebras", "litellm", ("CEREBRAS_API_KEY",),
+                         "https://api.cerebras.ai/v1", logo_domain="cerebras.net"),
+    "mistral": Provider("mistral", "Mistral AI", "litellm", ("MISTRAL_API_KEY",),
+                        "https://api.mistral.ai/v1", logo_domain="mistral.ai"),
+    "dashscope": Provider("dashscope", "Alibaba Qwen (DashScope)", "litellm", ("DASHSCOPE_API_KEY",),
+                          "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", logo_domain="aliyun.com"),
+    "moonshot": Provider("moonshot", "Moonshot AI (Kimi)", "litellm", ("MOONSHOT_API_KEY",),
+                         "https://api.moonshot.ai/v1", logo_domain="moonshot.ai"),
+    "zai": Provider("zai", "Zhipu AI (Z.ai)", "litellm", ("ZAI_API_KEY",),
+                    "https://api.z.ai/api/paas/v4", logo_domain="z.ai"),
+    "huggingface": Provider("huggingface", "Hugging Face Router", "litellm", ("HF_TOKEN",),
+                            "https://router.huggingface.co/v1", logo_domain="huggingface.co"),
     "custom": Provider(
         "custom", "Custom / OpenAI-compatible", "litellm", ("CUSTOM_API_KEY",),
         hint="Use a full LiteLLM model string such as `azure/my-deployment`.",
@@ -144,13 +158,29 @@ STATIC_MODELS: list[ModelSpec] = [
     _m("xai", "grok-4.5", "Grok 4.5"),
     _m("xai", "grok-4.20", "Grok 4.20"),
     _m("xai", "grok-4.3", "Grok 4.3"),
-    # Local servers
-    _m("ollama", "llama3.2", "Llama 3.2 (Ollama)"),
-    _m("ollama", "qwen2.5-coder", "Qwen 2.5 Coder (Ollama)"),
-    _m("ollama", "deepseek-r1", "DeepSeek R1 (Ollama)"),
-    # Aggregators
-    _m("together", "deepseek-r1", "DeepSeek R1 (Together)"),
-    _m("perplexity", "sonar-pro", "Sonar Pro"),
+    # Together AI (LiteLLM prefix is together_ai)
+    ModelSpec("together/deepseek-r1", "DeepSeek R1 (Together)", "together",
+              litellm_model="together_ai/deepseek-r1"),
+    # Fireworks AI
+    ModelSpec("fireworks_ai/accounts/fireworks/models/llama-v3p1-70b-instruct",
+              "Llama 3.1 70B (Fireworks)", "fireworks_ai",
+              litellm_model="fireworks_ai/accounts/fireworks/models/llama-v3p1-70b-instruct"),
+    # Cerebras
+    _m("cerebras", "llama-3.3-70b", "Llama 3.3 70B (Cerebras)"),
+    _m("cerebras", "qwen-3-32b", "Qwen 3 32B (Cerebras)"),
+    # Alibaba Qwen
+    _m("dashscope", "qwen3-max", "Qwen3 Max"),
+    _m("dashscope", "qwen-plus-latest", "Qwen Plus"),
+    # Moonshot
+    _m("moonshot", "kimi-k2.7-code", "Kimi K2.7 Code"),
+    _m("moonshot", "moonshot-v1-128k", "Moonshot v1 128K"),
+    # Z.ai
+    _m("zai", "glm-5-code", "GLM-5 Code"),
+    _m("zai", "glm-4.5-flash", "GLM-4.5 Flash"),
+    # Hugging Face Router
+    ModelSpec("huggingface/meta-llama/Llama-3.3-70B-Instruct",
+              "Llama 3.3 70B (HF Router)", "huggingface",
+              litellm_model="huggingface/meta-llama/Llama-3.3-70B-Instruct"),
 ]
 
 STATIC_BY_ID = {spec.id: spec for spec in STATIC_MODELS}
@@ -245,9 +275,6 @@ def _extend_providers() -> None:
         )
 
 
-_extend_providers()
-
-
 def models_for_provider(provider_id: str) -> list[ModelSpec]:
     """Curated + LiteLLM registry models for one configured provider."""
     prefix = _LITELLM_ALIASES.get(provider_id, provider_id)
@@ -271,36 +298,52 @@ def models_for_provider(provider_id: str) -> list[ModelSpec]:
     return specs
 
 
-_LIVE_BASES = {
-    "openai": "https://api.openai.com/v1",
-    "deepseek": "https://api.deepseek.com/v1",
-    "groq": "https://api.groq.com/openai/v1",
-    "openrouter": "https://openrouter.ai/api/v1",
-    "together": "https://api.together.xyz/v1",
-    "mistral": "https://api.mistral.ai/v1",
-    "xai": "https://api.x.ai/v1",
-    "perplexity": "https://api.perplexity.ai",
-}
+# Only providers where LiteLLM's resolved base needs an OpenAI-compatible fix
+# for the /models listing (or returns None because it uses a custom client).
+def litellm_base_url(provider_id: str) -> str | None:
+    """Base URL for the provider, resolved from our catalog then LiteLLM."""
+    provider = PROVIDERS.get(provider_id)
+    if provider and provider.default_base_url:
+        return provider.default_base_url
+    specs = models_for_provider(provider_id)
+    if not specs:
+        return None
+    model = specs[0].litellm_model or specs[0].id
+    try:
+        import litellm
+
+        url = litellm.get_api_base(model, {})
+    except Exception:
+        url = None
+    if not url:
+        return None
+    if url.endswith(":generateContent") or "/models/" in url:
+        return "https://generativelanguage.googleapis.com/v1beta/openai"
+    clean = url.rstrip("/")
+    if clean.endswith("/v1") or "localhost" in clean or "127.0.0.1" in clean:
+        return clean
+    return f"{clean}/v1"
 
 
 def fetch_provider_models(
     provider_id: str, api_key: str | None = None, base_url: str | None = None
 ) -> dict[str, Any]:
-    """Fetch model ids from the provider when possible, else the LiteLLM registry."""
+    """Fetch model ids live from LiteLLM's provider endpoint, else the registry."""
     specs = models_for_provider(provider_id)
     result = [{"id": spec.id, "name": spec.name} for spec in specs]
     source = "registry"
-    provider = PROVIDERS.get(provider_id)
-    url = base_url or (provider.default_base_url if provider else None) or _LIVE_BASES.get(provider_id)
+    derived = litellm_base_url(provider_id)
+    url = base_url or derived
     if url and api_key:
         try:
             import httpx
 
+            headers = (
+                {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+                if provider_id.startswith("anthropic") else {"Authorization": f"Bearer {api_key}"}
+            )
             with httpx.Client(timeout=8, follow_redirects=True) as client:
-                response = client.get(
-                    f"{url.rstrip('/')}/models",
-                    headers={"Authorization": f"Bearer {api_key}"},
-                )
+                response = client.get(f"{url.rstrip('/')}/models", headers=headers)
                 if response.status_code == 200:
                     live = [
                         {"id": item["id"], "name": item["id"]}
@@ -311,7 +354,7 @@ def fetch_provider_models(
                         result, source = live[:120], "live"
         except Exception:
             pass
-    return {"models": result, "source": source}
+    return {"models": result, "source": source, "api_base": derived}
 
 
 @dataclass
@@ -360,6 +403,7 @@ def provider_public(provider_id: str, settings: dict[str, Any]) -> dict[str, Any
         "hint": provider.hint,
         "logo_url": logo_url(provider_id),
         "has_logo": (LOGO_DIR / logo_filename(provider_id)).is_file(),
+        "api_base": base_url or litellm_base_url(provider_id),
         "model_count": len(models_for_provider(provider_id)),
     }
 

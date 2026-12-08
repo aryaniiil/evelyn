@@ -52,13 +52,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Evelyn API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://tauri.localhost",
-        "https://tauri.localhost",
-        "tauri://localhost",
-        "http://localhost",
-        "http://127.0.0.1",
-    ],
+    # The desktop WebView can run from tauri://localhost, http://localhost:3000
+    # (dev) or the static bundle. All are local, so allow any origin here.
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -287,7 +283,7 @@ async def get_thread(thread_id: str, request: Request) -> dict[str, Any]:
 @app.patch("/api/threads/{thread_id}")
 async def update_thread(thread_id: str, body: ThreadUpdate, request: Request) -> dict[str, Any]:
     try:
-        record = get_agent(request).update_thread(
+        record = await get_agent(request).update_thread(
             thread_id, title=body.title, model=body.model, workspace=body.workspace
         )
     except Exception as exc:
