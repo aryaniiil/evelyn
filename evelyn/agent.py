@@ -342,12 +342,21 @@ class EvelynAgent:
         return items
 
     # ------------------------------------------------------------------ Models
+    def public_providers(self) -> list[dict[str, Any]]:
+        providers = [provider_public(provider_id, self.settings) for provider_id in PROVIDERS]
+        codex_ready = bool((self._codex_ready_cache or (None, False))[1])
+        for provider in providers:
+            if provider["id"] == CODEX:
+                provider["configured"] = codex_ready
+        providers.sort(key=lambda provider: (not provider["configured"], provider["name"].lower()))
+        return providers
+
     async def model_list(self) -> dict[str, Any]:
         models = all_models(self.settings, await self.codex_models(), await self.codex_ready())
         return {
             "models": models,
             "default_model": default_model_id(self.settings, models),
-            "providers": [provider_public(provider_id, self.settings) for provider_id in PROVIDERS],
+            "providers": self.public_providers(),
             "codex_authenticated": await self.codex_ready(),
         }
 
@@ -607,7 +616,7 @@ class EvelynAgent:
             "default_model": self.settings.get("default_model"),
             "default_workspace": self.settings.get("default_workspace"),
             "profile_name": self.settings.get("profile_name"),
-            "providers": [provider_public(provider_id, self.settings) for provider_id in PROVIDERS],
+            "providers": self.public_providers(),
             "custom_models": [custom_public(entry) for entry in self.settings.get("custom_models") or []],
             "workspace": self.resolve_workspace(),
             "config_dir": str(CONFIG_DIR),

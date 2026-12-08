@@ -49,6 +49,7 @@ export default function ChatView({
   const [pickerOpen, setPickerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const openChatSettings = () => setSettingsOpen(true)
+  const providers = settings?.providers ?? []
   const selectedModel = models.find((item) => item.id === model)
   const empty = messages.length === 0
 
@@ -137,6 +138,7 @@ export default function ChatView({
                 onSend={onSend}
                 busy={busy}
                 models={models}
+                providers={providers}
                 model={model}
                 onModelChange={onModelChange}
                 onManageModels={openChatSettings}
@@ -163,6 +165,7 @@ export default function ChatView({
                   onSend={onSend}
                   busy={busy}
                   models={models}
+                  providers={providers}
                   model={model}
                   onModelChange={onModelChange}
                   onManageModels={openChatSettings}

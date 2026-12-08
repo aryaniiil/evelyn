@@ -48,10 +48,11 @@ def test_model_resolution_for_codex_and_litellm() -> None:
 def test_default_model_has_no_codex_bias() -> None:
     settings = {"providers": {}, "custom_models": []}
     models = all_models(settings, [{"id": "gpt-6.1-sol", "name": "GPT-6.1-Sol"}], False)
-    # Codex is not signed in, so it must not become the default. The first
-    # ready model in the neutral ordering wins (local Ollama needs no key).
+    # Codex is not signed in, so it must not become the default and its models
+    # must be hidden. With no keys, only no-key local providers are listed.
     default = default_model_id(settings, models)
-    assert default is not None and default.startswith("ollama/")
+    assert default is not None and not default.startswith("codex/")
+    assert all(not model["id"].startswith("codex/") for model in models)
     assert providers_sorted(models) == sorted(
         providers_sorted(models), key=lambda name: name.lower()
     )

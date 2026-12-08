@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, FolderOpen, Loader2, Paperclip } from 'lucide-react'
-import type { ModelInfo } from '@/lib/api'
+import type { ModelInfo, ProviderInfo } from '@/lib/api'
 import ModelPicker from '@/components/chat/ModelPicker'
 
 interface ComposerProps {
   onSend: (text: string) => void
   busy: boolean
   models: ModelInfo[]
+  providers: ProviderInfo[]
   model: string
   onModelChange: (id: string) => void
   onManageModels?: () => void
@@ -17,7 +18,7 @@ interface ComposerProps {
 }
 
 export default function Composer({
-  onSend, busy, models, model, onModelChange, onManageModels, onPickWorkspace,
+  onSend, busy, models, providers, model, onModelChange, onManageModels, onPickWorkspace,
   placeholder = 'Send a message, upload files, or create a task…',
 }: ComposerProps) {
   const [draft, setDraft] = useState('')
@@ -69,6 +70,7 @@ export default function Composer({
 
           <ModelPicker
             models={models}
+            providers={providers}
             value={model}
             onChange={onModelChange}
             onManage={onManageModels}

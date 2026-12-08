@@ -11,6 +11,7 @@ import {
   type CodexStatus, type ModelInfo, type Settings,
 } from '@/lib/api'
 import ModelPicker from '@/components/chat/ModelPicker'
+import ProviderLogo from '@/components/chat/ProviderLogo'
 import WorkspacePicker from '@/components/chat/WorkspacePicker'
 import { cn } from '@/lib/utils'
 
@@ -43,14 +44,18 @@ export default function SettingsScreen({
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Record<string, { api_key: string; base_url: string }>>({})
+  const [providerQuery, setProviderQuery] = useState('')
   const [codex, setCodex] = useState<CodexStatus | null>(null)
   const [codexKey, setCodexKey] = useState('')
   const [nameDraft, setNameDraft] = useState(profileName)
   const [custom, setCustom] = useState({ name: '', model: '', provider: 'custom', api_base: '', api_key: '' })
 
   const providers = useMemo(
-    () => (settings?.providers ?? []).filter((provider) => provider.id !== 'codex'),
-    [settings],
+    () => (settings?.providers ?? [])
+      .filter((provider) => provider.id !== 'codex')
+      .filter((provider) => !providerQuery.trim() || provider.name.toLowerCase().includes(providerQuery.trim().toLowerCase()))
+      .sort((a, b) => Number(b.configured) - Number(a.configured) || a.name.localeCompare(b.name)),
+    [settings, providerQuery],
   )
 
   useEffect(() => { setNameDraft(profileName) }, [profileName])
@@ -233,7 +238,12 @@ export default function SettingsScreen({
               <p className="mt-1 text-[11.5px] text-[#73737c]">Used for new conversations and the chat composer.</p>
               <div className="mt-3 flex items-center gap-2">
                 <div className="rounded-lg border border-white/[0.08] bg-[#1f1f23]">
-                  <ModelPicker models={models} value={defaultModel} onChange={changeDefault} />
+                  <ModelPicker
+                    models={models}
+                    providers={settings?.providers ?? []}
+                    value={defaultModel}
+                    onChange={changeDefault}
+                  />
                 </div>
                 {saving === 'default' && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#73737c]" />}
                 <button onClick={() => void onRefresh()} className="ml-auto flex items-center gap-1.5 text-[11px] text-[#8b8b94] hover:text-white">
@@ -304,20 +314,32 @@ export default function SettingsScreen({
             </section>
 
             <section>
-              <div className="mb-2 flex items-baseline justify-between">
+              <div className="mb-2 flex items-baseline justify-between gap-3">
                 <h2 className="text-[13px] font-semibold text-white">Providers</h2>
-                <span className="font-mono text-[10px] text-[#5e5e67]">keys are stored locally in {settings?.config_dir ?? '~/.evelyn'}</span>
+                <span className="font-mono text-[10px] text-[#5e5e67]">
+                  {(settings?.providers ?? []).filter((p) => p.configured).length} connected · keys in {settings?.config_dir ?? '~/.evelyn'}
+                </span>
               </div>
+              <input
+                value={providerQuery}
+                onChange={(event) => setProviderQuery(event.target.value)}
+                placeholder="Search all LiteLLM providers"
+                className="mb-2 h-8 w-full rounded-lg border border-white/[0.08] bg-[#1f1f23] px-2.5 text-[12px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
+              />
               <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
                 {providers.map((provider) => {
                   const draft = drafts[provider.id] ?? { api_key: '', base_url: provider.base_url ?? '' }
                   return (
                     <div key={provider.id} className="rounded-xl border border-white/[0.07] bg-[#17171a] p-3">
                       <div className="flex items-center gap-2">
-                        <span className={cn('h-1.5 w-1.5 rounded-full', provider.configured ? 'bg-white/80' : 'bg-[#5b5b63]')} />
-                        <span className="text-[12.5px] font-medium text-[#ededf0]">{provider.name}</span>
-                        <span className="ml-auto font-mono text-[9.5px] text-[#5e5e67]">
-                          {provider.key_hint ? `${provider.key_hint}${provider.key_source === 'env' ? ' · env' : ''}` : 'no key'}
+                        <ProviderLogo provider={provider} size={24} />
+                        <span className={cn('truncate text-[12.5px] font-medium', provider.configured ? 'text-white' : 'text-[#a1a1aa]')}>
+                          {provider.name}
+                        </span>
+                        <span className="ml-auto shrink-0 font-mono text-[9.5px] text-[#5e5e67]">
+                          {provider.key_hint
+                            ? `${provider.key_hint}${provider.key_source === 'env' ? ' · env' : ''}`
+                            : `${provider.model_count} models`}
                         </span>
                       </div>
 
@@ -349,6 +371,15 @@ export default function SettingsScreen({
                         placeholder={provider.base_url ?? 'Base URL (optional)'}
                         className="mt-1.5 h-7 w-full rounded-md border border-white/[0.06] bg-transparent px-2 font-mono text-[10.5px] text-[#a1a1aa] outline-none placeholder:text-[#4d4d55] focus:border-white/[0.14]"
                       />
+                      {provider.configured && models.filter((model) => model.provider === provider.id).length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {models.filter((model) => model.provider === provider.id).slice(0, 5).map((model) => (
+                            <span key={model.id} className="max-w-[140px] truncate rounded border border-white/[0.07] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[9px] text-[#a1a1aa]">
+                              {model.name}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       {provider.hint && <p className="mt-1.5 text-[10.5px] leading-relaxed text-[#5e5e67]">{provider.hint}</p>}
                     </div>
                   )
@@ -422,6 +453,15 @@ export default function SettingsScreen({
                 </button>
               </div>
             </section>
+
+            <a
+              href="https://logo.dev"
+              target="_blank"
+              rel="noreferrer"
+              className="block pt-1 text-center text-[10px] text-[#5e5e67] hover:text-[#a1a1aa]"
+            >
+              Logos provided by Logo.dev
+            </a>
           </div>
         )}
 

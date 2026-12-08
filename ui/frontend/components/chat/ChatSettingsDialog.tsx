@@ -7,6 +7,7 @@ import {
   type ModelInfo, type Settings,
 } from '@/lib/api'
 import ModelPicker from '@/components/chat/ModelPicker'
+import ProviderLogo from '@/components/chat/ProviderLogo'
 import { cn } from '@/lib/utils'
 
 interface ChatSettingsDialogProps {
@@ -25,9 +26,13 @@ export default function ChatSettingsDialog({
   const [notice, setNotice] = useState<string | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Record<string, { api_key: string; base_url: string }>>({})
+  const [providerQuery, setProviderQuery] = useState('')
   const [custom, setCustom] = useState({ name: '', model: '', provider: 'custom', api_base: '', api_key: '' })
 
-  const providers = (settings?.providers ?? []).filter((provider) => provider.id !== 'codex')
+  const providers = (settings?.providers ?? [])
+    .filter((provider) => provider.id !== 'codex')
+    .filter((provider) => !providerQuery.trim() || provider.name.toLowerCase().includes(providerQuery.trim().toLowerCase()))
+    .sort((a, b) => Number(b.configured) - Number(a.configured) || a.name.localeCompare(b.name))
 
   useEffect(() => {
     setDrafts((current) => {
@@ -142,23 +147,41 @@ export default function ChatSettingsDialog({
             <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">Default model</p>
             <div className="mt-2 flex items-center gap-2">
               <div className="rounded-lg border border-white/[0.08] bg-[#202024]">
-                <ModelPicker models={models} value={currentModel} onChange={changeDefault} />
+                <ModelPicker
+                  models={models}
+                  providers={settings?.providers ?? []}
+                  value={currentModel}
+                  onChange={changeDefault}
+                />
               </div>
               {saving === 'default' && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8b8b94]" />}
             </div>
           </section>
 
           <section>
-            <p className="mb-2 font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">Providers</p>
+            <div className="mb-2 flex items-center gap-2">
+              <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#6f6f78]">Providers</p>
+              <span className="font-mono text-[9.5px] text-[#5e5e67]">{(settings?.providers ?? []).filter((p) => p.configured).length} connected</span>
+            </div>
+            <input
+              value={providerQuery}
+              onChange={(event) => setProviderQuery(event.target.value)}
+              placeholder="Search 190+ LiteLLM providers"
+              className="mb-2 h-7 w-full rounded-md border border-white/[0.08] bg-[#202024] px-2 text-[11px] text-white outline-none placeholder:text-[#5e5e67] focus:border-white/20"
+            />
             <div className="space-y-1.5">
               {providers.map((provider) => {
                 const draft = drafts[provider.id] ?? { api_key: '', base_url: provider.base_url ?? '' }
                 return (
                   <div key={provider.id} className="rounded-xl border border-white/[0.07] bg-[#1a1a1d] px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <span className={cn('h-1.5 w-1.5 rounded-full', provider.configured ? 'bg-white/80' : 'bg-[#5b5b63]')} />
-                      <span className="text-[12px] text-[#ededf0]">{provider.name}</span>
-                      <span className="ml-auto font-mono text-[9.5px] text-[#6f6f78]">{provider.key_hint ?? 'no key'}</span>
+                      <ProviderLogo provider={provider} size={22} />
+                      <span className={cn('truncate text-[12px]', provider.configured ? 'text-white' : 'text-[#a1a1aa]')}>
+                        {provider.name}
+                      </span>
+                      <span className="ml-auto shrink-0 font-mono text-[9.5px] text-[#6f6f78]">
+                        {provider.key_hint ?? `${provider.model_count} models`}
+                      </span>
                     </div>
                     <div className="mt-1.5 flex gap-1.5">
                       <input
@@ -236,6 +259,14 @@ export default function ChatSettingsDialog({
               </button>
             </div>
           </section>
+          <a
+            href="https://logo.dev"
+            target="_blank"
+            rel="noreferrer"
+            className="block pt-1 text-center text-[10px] text-[#5e5e67] hover:text-[#a1a1aa]"
+          >
+            Logos provided by Logo.dev
+          </a>
         </div>
       </div>
     </div>

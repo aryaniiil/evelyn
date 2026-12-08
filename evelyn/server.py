@@ -11,9 +11,11 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from .agent import AgentError, EvelynAgent
+from .models import LOGO_DIR, logo_filename
 from .settings import load_dotenv
 
 load_dotenv()
@@ -158,6 +160,15 @@ async def folders(request: Request, path: str | None = None) -> dict[str, Any]:
         return get_agent(request).browse_folders(path)
     except Exception as exc:
         raise _http_error(exc) from exc
+
+
+@app.get("/api/providers/{provider_id}/logo")
+async def provider_logo(provider_id: str) -> FileResponse:
+    """Bundled provider logo; no runtime dependency on a third-party CDN."""
+    path = LOGO_DIR / logo_filename(provider_id)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="no bundled logo for this provider")
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.put("/api/providers/{provider_id}")

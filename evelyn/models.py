@@ -9,12 +9,40 @@ LM Studio and any custom OpenAI-compatible endpoint.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import quote
 
 from .settings import mask_secret
 
 CODEX = "codex"
+
+# Publishable key for the Logo.dev CDN. Safe to use in client code; Evelyn
+# renders provider logos through img.logo.dev with a dark, greyscale theme.
+LOGO_DEV_KEY = os.getenv("LOGO_DEV_PUBLISHABLE_KEY", "pk_d1HGe2OmQMSZ3X5uajTNjA")
+LOGO_DIR = Path(__file__).resolve().parent / "static" / "providers"
+
+
+def logo_filename(provider_id: str) -> str:
+    """Safe, stable filename for a provider logo."""
+    import re
+
+    return re.sub(r"[^A-Za-z0-9_-]", "_", provider_id) + ".png"
+
+
+def logo_url(provider_id: str) -> str:
+    """Logos are bundled and served by the API, so no runtime CDN call."""
+    return f"/api/providers/{quote(provider_id, safe='')}/logo"
+
+
+def remote_logo_url(domain: str | None, name: str) -> str:
+    """Source URL used by scripts/download_provider_logos.py."""
+    identifier = domain or f"name/{quote(name, safe='')}"
+    return (
+        f"https://img.logo.dev/{identifier}?token={LOGO_DEV_KEY}"
+        "&format=png&size=96&trimpad=8"
+    )
 
 
 @dataclass(frozen=True)
@@ -26,30 +54,33 @@ class Provider:
     default_base_url: str | None = None
     requires_key: bool = True
     hint: str = ""
+    logo_domain: str | None = None
 
 
 PROVIDERS: dict[str, Provider] = {
     "codex": Provider(
         "codex", "Codex", "codex", ("CODEX_API_KEY",), requires_key=False,
-        hint="Uses your Codex / ChatGPT login, or CODEX_API_KEY.",
+        hint="Uses your Codex / ChatGPT login, or CODEX_API_KEY.", logo_domain="openai.com",
     ),
-    "openai": Provider("openai", "OpenAI", "litellm", ("OPENAI_API_KEY",)),
-    "anthropic": Provider("anthropic", "Anthropic", "litellm", ("ANTHROPIC_API_KEY",)),
-    "gemini": Provider("gemini", "Google Gemini", "litellm", ("GEMINI_API_KEY", "GOOGLE_API_KEY")),
-    "deepseek": Provider("deepseek", "DeepSeek", "litellm", ("DEEPSEEK_API_KEY",)),
-    "groq": Provider("groq", "Groq", "litellm", ("GROQ_API_KEY",)),
-    "mistral": Provider("mistral", "Mistral", "litellm", ("MISTRAL_API_KEY",)),
-    "openrouter": Provider("openrouter", "OpenRouter", "litellm", ("OPENROUTER_API_KEY",)),
-    "xai": Provider("xai", "xAI", "litellm", ("XAI_API_KEY",)),
-    "together": Provider("together", "Together AI", "litellm", ("TOGETHER_API_KEY", "TOGETHER_AI_API_KEY")),
-    "perplexity": Provider("perplexity", "Perplexity", "litellm", ("PERPLEXITY_API_KEY", "PPLX_API_KEY")),
+    "openai": Provider("openai", "OpenAI", "litellm", ("OPENAI_API_KEY",), logo_domain="openai.com"),
+    "anthropic": Provider("anthropic", "Anthropic", "litellm", ("ANTHROPIC_API_KEY",), logo_domain="anthropic.com"),
+    "gemini": Provider("gemini", "Google Gemini", "litellm", ("GEMINI_API_KEY", "GOOGLE_API_KEY"), logo_domain="google.com"),
+    "deepseek": Provider("deepseek", "DeepSeek", "litellm", ("DEEPSEEK_API_KEY",), logo_domain="deepseek.com"),
+    "groq": Provider("groq", "Groq", "litellm", ("GROQ_API_KEY",), logo_domain="groq.com"),
+    "mistral": Provider("mistral", "Mistral", "litellm", ("MISTRAL_API_KEY",), logo_domain="mistral.ai"),
+    "openrouter": Provider("openrouter", "OpenRouter", "litellm", ("OPENROUTER_API_KEY",), logo_domain="openrouter.ai"),
+    "xai": Provider("xai", "xAI", "litellm", ("XAI_API_KEY",), logo_domain="x.ai"),
+    "together": Provider("together", "Together AI", "litellm", ("TOGETHER_API_KEY", "TOGETHER_AI_API_KEY"), logo_domain="together.ai"),
+    "perplexity": Provider("perplexity", "Perplexity", "litellm", ("PERPLEXITY_API_KEY", "PPLX_API_KEY"), logo_domain="perplexity.ai"),
     "ollama": Provider(
         "ollama", "Ollama (local)", "litellm", (), "http://localhost:11434",
         requires_key=False, hint="Run `ollama serve`; model IDs must exist locally.",
+        logo_domain="ollama.com",
     ),
     "lmstudio": Provider(
         "lmstudio", "LM Studio (local)", "litellm", (), "http://localhost:1234/v1",
         requires_key=False, hint="Start the LM Studio local server and load a model.",
+        logo_domain="lmstudio.ai",
     ),
     "custom": Provider(
         "custom", "Custom / OpenAI-compatible", "litellm", ("CUSTOM_API_KEY",),
@@ -124,6 +155,120 @@ STATIC_MODELS: list[ModelSpec] = [
 
 STATIC_BY_ID = {spec.id: spec for spec in STATIC_MODELS}
 
+# Every LiteLLM provider is configurable. These maps only refine the ones we
+# can label precisely; anything else falls back to a generated name and key.
+_LOGO_DOMAINS = {
+    "azure": "azure.microsoft.com", "bedrock": "aws.amazon.com",
+    "amazon_nova": "aws.amazon.com", "vertex_ai": "cloud.google.com",
+    "google": "google.com", "huggingface": "huggingface.co",
+    "cohere": "cohere.com", "replicate": "replicate.com",
+    "fireworks_ai": "fireworks.ai", "sambanova": "sambanova.ai",
+    "cerebras": "cerebras.net", "deepinfra": "deepinfra.com",
+    "novita": "novita.ai", "databricks": "databricks.com",
+    "vercel_ai_gateway": "vercel.com", "nvidia_nim": "nvidia.com",
+    "cloudflare": "cloudflare.com", "ai21": "ai21.com",
+    "baseten": "baseten.co", "moonshot": "moonshot.ai",
+    "fal_ai": "fal.ai", "anyscale": "anyscale.com",
+    "voyage": "voyageai.com", "elevenlabs": "elevenlabs.io",
+    "runwayml": "runwayml.com", "mistral": "mistral.ai",
+    "xai": "x.ai", "deepseek": "deepseek.com", "groq": "groq.com",
+    "ollama": "ollama.com", "lm_studio": "lmstudio.ai",
+    "openrouter": "openrouter.ai", "together_ai": "together.ai",
+    "perplexity": "perplexity.ai", "snowflake": "snowflake.com",
+    "watsonx": "ibm.com", "github": "github.com", "poe": "poe.com",
+    "meta": "meta.com", "nscale": "nscale.com", "nebius": "nebius.ai",
+    "hyperbolic": "hyperbolic.xyz", "friendliai": "friendli.ai",
+    "minimax": "minimaxi.com", "zai": "z.ai", "dashscope": "aliyun.com",
+    "qwencloud": "aliyun.com", "modelscope": "modelscope.cn",
+}
+_DISPLAY_NAMES = {
+    "xai": "xAI", "zai": "Z.ai", "ai21": "AI21 Labs", "nvidia_nim": "NVIDIA NIM",
+    "huggingface": "Hugging Face", "openrouter": "OpenRouter", "together_ai": "Together AI",
+    "fireworks_ai": "Fireworks AI", "vercel_ai_gateway": "Vercel AI Gateway",
+    "anthropic_text": "Anthropic Text", "azure_ai": "Azure AI", "lm_studio": "LM Studio",
+    "custom_openai": "Custom OpenAI-compatible", "hosted_vllm": "Hosted vLLM",
+    "github_copilot": "GitHub Copilot", "meta_llama": "Meta Llama", "amazon_nova": "Amazon Nova",
+}
+_ENV_KEYS = {
+    "azure": ("AZURE_API_KEY",), "bedrock": ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"),
+    "vertex_ai": ("GOOGLE_APPLICATION_CREDENTIALS", "GEMINI_API_KEY"),
+    "huggingface": ("HF_TOKEN", "HUGGINGFACE_API_KEY"), "cohere": ("COHERE_API_KEY",),
+    "replicate": ("REPLICATE_API_KEY",), "fireworks_ai": ("FIREWORKS_API_KEY",),
+    "sambanova": ("SAMBANOVA_API_KEY",), "cerebras": ("CEREBRAS_API_KEY",),
+    "github": ("GITHUB_TOKEN",), "vercel_ai_gateway": ("VERCEL_AI_GATEWAY_API_KEY",),
+    "litellm_proxy": ("LITELLM_MASTER_KEY",),
+}
+_LOCAL_PROVIDERS = {
+    "ollama_chat", "lm_studio", "vllm", "hosted_vllm", "custom_openai",
+    "openai_like", "aiohttp_openai", "litellm_proxy", "docker_model_runner",
+    "lemonade", "llamafile", "xinference",
+}
+_LITELLM_ALIASES = {
+    "together": "together_ai", "lmstudio": "lm_studio", "xai": "xai",
+    "gemini": "gemini", "openai": "openai", "anthropic": "anthropic",
+}
+_litellm_catalog: tuple[list[str], list[str]] | None = None
+
+
+def litellm_catalog() -> tuple[list[str], list[str]]:
+    """LiteLLM's provider ids and model ids, loaded once on demand."""
+    global _litellm_catalog
+    if _litellm_catalog is None:
+        try:
+            import litellm
+
+            providers = [getattr(item, "value", str(item)) for item in litellm.provider_list]
+            models = list(litellm.model_list)
+        except Exception:
+            providers, models = [], []
+        _litellm_catalog = (providers, models)
+    return _litellm_catalog
+
+
+def _extend_providers() -> None:
+    """Make every provider known to LiteLLM configurable from the UI."""
+    provider_ids, _ = litellm_catalog()
+    for raw in provider_ids:
+        if not raw or raw in PROVIDERS or raw == CODEX:
+            continue
+        name = _DISPLAY_NAMES.get(raw, raw.replace("_", " ").replace("-", " ").title())
+        env_keys = _ENV_KEYS.get(raw, (f"{raw.upper().replace('-', '_')}_API_KEY",))
+        PROVIDERS[raw] = Provider(
+            id=raw,
+            name=name,
+            kind="litellm",
+            env_keys=env_keys,
+            requires_key=raw not in _LOCAL_PROVIDERS,
+            hint=f"LiteLLM provider `{raw}`. Add its key or endpoint to enable models.",
+            logo_domain=_LOGO_DOMAINS.get(raw),
+        )
+
+
+_extend_providers()
+
+
+def models_for_provider(provider_id: str) -> list[ModelSpec]:
+    """Curated + LiteLLM registry models for one configured provider."""
+    prefix = _LITELLM_ALIASES.get(provider_id, provider_id)
+    specs: list[ModelSpec] = [spec for spec in STATIC_MODELS if spec.provider == provider_id]
+    seen = {spec.litellm_model for spec in specs}
+    _, registry = litellm_catalog()
+    for full in registry:
+        if not full.startswith(f"{prefix}/"):
+            continue
+        if full in seen:
+            continue
+        tail = full[len(prefix) + 1:]
+        if "/" in tail:  # keep nested ids intact, just shorten the label
+            continue
+        if any(ch.isdigit() for ch in tail) and len(tail) > 28:
+            continue
+        seen.add(full)
+        specs.append(ModelSpec(full, tail, provider_id, litellm_model=full))
+        if len(specs) >= 40:
+            break
+    return specs
+
 
 @dataclass
 class ResolvedModel:
@@ -169,6 +314,9 @@ def provider_public(provider_id: str, settings: dict[str, Any]) -> dict[str, Any
         "key_source": source,
         "base_url": base_url,
         "hint": provider.hint,
+        "logo_url": logo_url(provider_id),
+        "has_logo": (LOGO_DIR / logo_filename(provider_id)).is_file(),
+        "model_count": len(models_for_provider(provider_id)),
     }
 
 
@@ -207,36 +355,40 @@ def all_models(
     codex_models: list[dict[str, str]],
     codex_ready: bool,
 ) -> list[dict[str, Any]]:
-    """Build the public model list used by the picker and settings screen."""
+    """Build the public model list used by the picker and settings screen.
+
+    Individual models are only exposed for providers that are already set up,
+    so the picker stays a clean provider list until a key/local server exists.
+    """
     models: list[dict[str, Any]] = []
-    for spec in [*_codex_specs(codex_models), *STATIC_MODELS]:
-        provider = PROVIDERS[spec.provider]
-        api_key, _ = provider_credentials(spec.provider, settings)
-        if spec.provider == CODEX:
-            available = codex_ready
-            reason = None if available else "Connect Codex in Settings"
-        else:
-            available = bool(api_key) or not provider.requires_key
-            reason = None if available else f"Connect {provider.name} in Settings"
-        models.append(
-            {
-                "id": spec.id,
-                "name": spec.name,
-                "provider": spec.provider,
-                "provider_name": provider.name,
-                "engine": provider.kind,
-                "available": available,
-                "reason": reason,
-                "description": spec.description,
-                "custom": False,
-            }
-        )
+    for provider_id, provider in PROVIDERS.items():
+        api_key, _ = provider_credentials(provider_id, settings)
+        available = codex_ready if provider.kind == CODEX else (bool(api_key) or not provider.requires_key)
+        if not available:
+            continue
+        specs = _codex_specs(codex_models) if provider_id == CODEX else models_for_provider(provider_id)
+        for spec in specs:
+            models.append(
+                {
+                    "id": spec.id,
+                    "name": spec.name,
+                    "provider": provider_id,
+                    "provider_name": provider.name,
+                    "engine": provider.kind,
+                    "available": True,
+                    "reason": None,
+                    "description": spec.description,
+                    "custom": False,
+                }
+            )
 
     for entry in settings.get("custom_models") or []:
         provider_id = entry.get("provider") or "custom"
         provider = PROVIDERS.get(provider_id, PROVIDERS["custom"])
         api_key, _ = provider_credentials(provider_id, settings)
         available = bool(entry.get("api_key") or api_key) or not provider.requires_key
+        if not available:
+            continue
         models.append(
             {
                 "id": entry.get("id"),
