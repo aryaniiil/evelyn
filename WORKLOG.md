@@ -6,7 +6,7 @@ Append new entries at the top with date, commit, and a one-line outcome. Keep th
 
 ## Latest
 
-- 2026-12-08 · `f7c16ab8` · Removed chat clutter: header model chip, per-thread model/status labels, online status text, empty-state suggestion cards and composer disclaimer. Model picker in the composer kept by user choice.
+- 2026-12-08 · `a1caeba4` · Removed chat clutter: header model chip, per-thread model/status labels, online status text, empty-state suggestion cards and composer disclaimer. Model picker in the composer kept by user choice.
 - 2026-12-08 · `733130b2` · Home is the default screen; UI is monochrome; chat header hamburger opens navigation; workspace/folder picker in Home, chat and Settings; per-thread workspace used as Codex `cwd`; all DeepSeek Harness remnants removed. Pushed to `origin/develop`.
 - 2026-12-07 · `ed99db14` · AionUi dark chat workspace + multi-model runtime (Codex SDK + LiteLLM), model picker in the composer and Settings, Codex sign-in flow.
 - 2026-12-07 · `3f93f805` · Borrowed AionUi toolbar, assistant cards, Recent panel, and status dot.
