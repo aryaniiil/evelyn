@@ -1,19 +1,23 @@
 'use client'
 
 import { useState } from 'react'
-import { Paperclip, Mic } from 'lucide-react'
+import { FolderOpen, Paperclip, Mic } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
+import WorkspacePicker from '@/components/chat/WorkspacePicker'
 import type { ThreadMessage } from '@/lib/api'
 
 interface HomeProps {
   onRun: (text: string) => void
   messages: ThreadMessage[]
   onOpenChat: () => void
+  workspace: string
+  onWorkspaceChange: (path: string) => void
 }
 
-export default function Home({ onRun, messages, onOpenChat }: HomeProps) {
+export default function Home({ onRun, messages, onOpenChat, workspace, onWorkspaceChange }: HomeProps) {
   const [draft, setDraft] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
   const date = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date())
 
   return (
@@ -51,6 +55,16 @@ export default function Home({ onRun, messages, onOpenChat }: HomeProps) {
         </div>
       </form>
 
+      <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#8b8b94]" />
+        <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-[#a1a1aa]" title={workspace}>
+          {workspace || 'No folder selected'}
+        </span>
+        <button onClick={() => setPickerOpen(true)} className="shrink-0 text-[11px] text-white underline underline-offset-2">
+          Change folder
+        </button>
+      </div>
+
       <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
         {['Write code', 'Control computer', 'Research', 'Create automation'].map((label) => (
           <button key={label} onClick={onOpenChat} className="text-[12px] text-[#a1a4a5] hover:text-white">{label}</button>
@@ -79,6 +93,13 @@ export default function Home({ onRun, messages, onOpenChat }: HomeProps) {
         </div>
       </section>
       {messages.length > 0 && <span className="sr-only">{messages.length} messages in this thread</span>}
+
+      <WorkspacePicker
+        open={pickerOpen}
+        current={workspace}
+        onSelect={onWorkspaceChange}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   )
 }

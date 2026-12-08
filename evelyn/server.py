@@ -64,20 +64,24 @@ app.add_middleware(
 
 class ThreadCreate(BaseModel):
     model: str | None = None
+    workspace: str | None = None
 
 
 class ThreadUpdate(BaseModel):
     title: str | None = None
     model: str | None = None
+    workspace: str | None = None
 
 
 class TurnRequest(BaseModel):
     prompt: str
     model: str | None = None
+    workspace: str | None = None
 
 
 class PreferencesUpdate(BaseModel):
     default_model: str | None = None
+    default_workspace: str | None = None
     profile_name: str | None = None
 
 
@@ -133,8 +137,25 @@ async def get_settings(request: Request) -> dict[str, Any]:
 async def patch_settings(body: PreferencesUpdate, request: Request) -> dict[str, Any]:
     try:
         return get_agent(request).update_preferences(
-            default_model=body.default_model, profile_name=body.profile_name
+            default_model=body.default_model,
+            default_workspace=body.default_workspace,
+            profile_name=body.profile_name,
         )
+    except Exception as exc:
+        raise _http_error(exc) from exc
+
+
+# ---------------------------------------------------------------- Workspaces
+@app.get("/api/workspaces")
+async def workspaces(request: Request) -> dict[str, Any]:
+    agent = get_agent(request)
+    return {"workspaces": agent.workspaces(), "current": agent.resolve_workspace()}
+
+
+@app.get("/api/folders")
+async def folders(request: Request, path: str | None = None) -> dict[str, Any]:
+    try:
+        return get_agent(request).browse_folders(path)
     except Exception as exc:
         raise _http_error(exc) from exc
 
@@ -214,7 +235,7 @@ async def codex_logout(request: Request) -> dict[str, Any]:
 @app.post("/api/threads")
 async def create_thread(body: ThreadCreate, request: Request) -> dict[str, Any]:
     try:
-        record = await get_agent(request).create_thread(body.model)
+        record = await get_agent(request).create_thread(body.model, body.workspace)
     except Exception as exc:
         raise _http_error(exc) from exc
     return record.summary()
@@ -238,7 +259,9 @@ async def get_thread(thread_id: str, request: Request) -> dict[str, Any]:
 @app.patch("/api/threads/{thread_id}")
 async def update_thread(thread_id: str, body: ThreadUpdate, request: Request) -> dict[str, Any]:
     try:
-        record = get_agent(request).update_thread(thread_id, title=body.title, model=body.model)
+        record = get_agent(request).update_thread(
+            thread_id, title=body.title, model=body.model, workspace=body.workspace
+        )
     except Exception as exc:
         raise _http_error(exc) from exc
     return record.summary()
@@ -256,7 +279,7 @@ async def delete_thread(thread_id: str, request: Request) -> dict[str, str]:
 @app.post("/api/threads/{thread_id}/run")
 async def run_turn(thread_id: str, body: TurnRequest, request: Request) -> dict[str, Any]:
     try:
-        return await get_agent(request).run(thread_id, body.prompt, body.model)
+        return await get_agent(request).run(thread_id, body.prompt, body.model, body.workspace)
     except Exception as exc:
         raise _http_error(exc) from exc
 

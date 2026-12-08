@@ -54,7 +54,7 @@ export default function ConversationSidebar({
       <div className="shrink-0 px-3 pb-2">
         <button
           onClick={onNew}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#9fe870] py-2.5 text-[13px] font-semibold text-[#0c1305] transition-colors hover:bg-[#b4f38a]"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-2.5 text-[13px] font-semibold text-black transition-colors hover:bg-white/85"
         >
           <Plus className="h-4 w-4" /> New chat
         </button>
@@ -96,13 +96,14 @@ export default function ConversationSidebar({
                 >
                   <span className="truncate text-[12.5px]">{thread.title}</span>
                   <span className="truncate font-mono text-[9.5px] text-[#63636c]">
+                    {thread.workspace ? `${thread.workspace.split(/[\\/]/).pop()} · ` : ''}
                     {thread.model?.split('/').slice(-1)[0] ?? 'default'} · {thread.message_count} msg
                   </span>
                 </button>
                 <button
                   onClick={(event) => { event.stopPropagation(); onDelete(thread.id) }}
                   title="Delete chat"
-                  className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 rounded-md p-1.5 text-[#6f6f78] hover:bg-white/[0.08] hover:text-red-300 group-hover:block"
+                  className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 rounded-md p-1.5 text-[#6f6f78] hover:bg-white/[0.08] hover:text-white group-hover:block"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -123,7 +124,7 @@ export default function ConversationSidebar({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[12.5px] text-[#ededf0]">{profileName}</span>
             <span className="flex items-center gap-1.5 text-[10px] text-[#6f6f78]">
-              <span className={cn('h-1.5 w-1.5 rounded-full', online ? 'bg-[#9fe870]' : 'bg-[#5b5b63]')} />
+              <span className={cn('h-1.5 w-1.5 rounded-full', online ? 'bg-white/80' : 'bg-[#5b5b63]')} />
               {online ? 'Local API online' : 'Local API offline'}
             </span>
           </span>

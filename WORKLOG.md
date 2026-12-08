@@ -1,18 +1,19 @@
 # Work log — handoff for the next agent
 
-Last updated: 2026-12-07 · branch `develop` · `origin` = `https://github.com/aryaniiil/evelyn.git`
+Last updated: 2026-12-08 · branch `develop` · `origin` = `https://github.com/aryaniiil/evelyn.git`
 
 Append new entries at the top with date, commit, and a one-line outcome. Keep this file current; `AGENTS.md` links to it.
 
 ## Latest
 
-- 2026-12-07 · pending · AionUi dark chat workspace + multi-model runtime (Codex SDK + LiteLLM), model picker in the composer and Settings, Codex sign-in flow.
+- 2026-12-08 · pending · Home is the default screen; UI is monochrome; chat header hamburger opens navigation; workspace/folder picker in Home, chat and Settings; per-thread workspace used as Codex `cwd`; all DeepSeek Harness remnants removed.
+- 2026-12-07 · `ed99db14` · AionUi dark chat workspace + multi-model runtime (Codex SDK + LiteLLM), model picker in the composer and Settings, Codex sign-in flow.
 - 2026-12-07 · `3f93f805` · Borrowed AionUi toolbar, assistant cards, Recent panel, and status dot.
 - 2026-12-07 · pending · Rebuilt chat transcript with AionUi-style markdown/code rendering: assistant avatar, model chip, hover actions, code cards with language header/copy, think dots, and "Work in a project" pill.
 
 ## Current state
 
-Evelyn is a personal agent with a **Next.js desktop UI** and a **Python Codex SDK backend**. DeepSeek Harness was fully removed on purpose. Do not restore it.
+Evelyn is a personal agent with a **Next.js desktop UI** and a **Python backend** (Codex SDK + LiteLLM). DeepSeek Harness and its leftover files were removed. Do not restore them. Home is the default screen; the active UI is monochrome.
 
 ### Stack
 
@@ -68,20 +69,22 @@ python -m evelyn.cli "task"
 - `GET /api/models` → `{ models, default_model, providers, codex_authenticated }`
 - `GET/PATCH /api/settings`; `PUT/DELETE /api/providers/{id}`; `POST/DELETE /api/models/custom`
 - `GET /api/codex/status`; `POST /api/codex/login/device`; `POST /api/codex/login/api-key`; `POST /api/codex/logout`
-- `POST /api/threads` body `{ model? }` → thread summary
-- `GET /api/threads` → `{ threads }`; `GET/PATCH/DELETE /api/threads/{id}`
-- `POST /api/threads/{id}/run` body `{ prompt, model? }` → `{ thread_id, status, final_response, error, usage, model, model_name }`
+- `GET /api/workspaces` → `{ workspaces, current }`; `GET /api/folders?path=` → `{ path, parent, home, roots, folders }`
+- `POST /api/threads` body `{ model?, workspace? }` → thread summary
+- `GET /api/threads` → `{ threads }`; `GET/PATCH/DELETE /api/threads/{id}` (PATCH accepts `title`, `model`, `workspace`)
+- `POST /api/threads/{id}/run` body `{ prompt, model?, workspace? }` → `{ thread_id, status, final_response, error, usage, model, model_name, workspace }`
 
 Thread ids are Evelyn UUIDs; a Codex thread id is stored as `remote_id` when the first Codex turn runs. The UI hardcodes `http://127.0.0.1:8787` in `ui/frontend/lib/api.ts`.
 
 ## Verified
 
 - `npm run build:ui` passes and exports to `ui/frontend/out/`.
-- `python -m pytest -q tests` → 8 passed (offline; includes a stubbed LiteLLM completion).
+- `python -m pytest -q tests` → 9 passed (offline; includes a stubbed LiteLLM completion and workspace tests).
 - `cargo check --manifest-path ui/src-tauri/Cargo.toml` passes (Tauri shell compiles).
-- API exercised on `127.0.0.1:8787`: model listing, thread create/run/delete, provider key save/clear, custom model add/remove, Codex status. Missing credentials return clear 400/401 messages.
+- API exercised on `127.0.0.1:8787`: model listing, thread create/run/delete, provider key save/clear, custom model add/remove, Codex status, drive/folder browsing, workspace persistence on threads. Invalid folder paths return 400. Missing credentials return clear 400/401 messages.
 - Browser DOM checks: chat renders, send produces the Codex sign-in error bubble, model picker lists 43 models across 14 providers, Settings renders every provider card, Codex device login displayed a code and `https://auth.openai.com/codex/device`.
-- No successful live model turn was possible: Codex is not signed in, no provider keys are set, and no local Ollama/LM Studio server is running. A real Codex turn was attempted and returned 401 from `api.openai.com` before sign-in.
+- No successful live model turn was possible in this session: Codex is not signed in, no provider keys were set during verification, and no local Ollama/LM Studio server is running. A real Codex turn was attempted and returned 401 from `api.openai.com` before sign-in. A Gemini key was added by the user afterwards; no turn was run with it.
+- Browser re-verification after the latest UI changes was not possible: the in-app browser disconnected. The UI was type-checked and built; the earlier browser checks (before these changes) passed.
 
 ## Not yet verified / known gaps
 

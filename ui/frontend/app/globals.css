@@ -12,10 +12,7 @@
   --bone: #f0f0f0;
   --ash: #a1a4a5;
   --iron: #6e727a;
-  --violet: #9281f7;
-  --green: #3ad389;
-  --aion: #9fe870;
-  --aion-soft: rgba(159, 232, 112, 0.08);
+  --accent: #ffffff;
 
   --font-ui: 'Inter', system-ui, sans-serif;
   --font-display: 'Instrument Serif', Georgia, serif;
@@ -59,9 +56,9 @@ button, textarea, input { font-family: inherit; }
 .aion-markdown ul { list-style: disc; }
 .aion-markdown ol { list-style: decimal; }
 .aion-markdown li { margin: 4px 0; }
-.aion-markdown a { color: var(--violet); text-decoration: underline; text-underline-offset: 3px; }
-.aion-markdown blockquote { margin: 12px 0; padding: 8px 14px; border-left: 2px solid var(--violet); color: var(--ash); background: rgba(255,255,255,0.03); border-radius: 0 6px 6px 0; }
-.aion-markdown :not(pre) > code { padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.08); color: var(--violet); font-family: var(--font-mono); font-size: 12px; }
+.aion-markdown a { color: var(--white); text-decoration: underline; text-underline-offset: 3px; }
+.aion-markdown blockquote { margin: 12px 0; padding: 8px 14px; border-left: 2px solid var(--ash); color: var(--ash); background: rgba(255,255,255,0.03); border-radius: 0 6px 6px 0; }
+.aion-markdown :not(pre) > code { padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.08); color: var(--bone); font-family: var(--font-mono); font-size: 12px; }
 .aion-markdown table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
 .aion-markdown th, .aion-markdown td { padding: 8px 10px; border: 1px solid rgba(255,255,255,0.08); text-align: left; }
 .aion-markdown th { color: var(--white); background: rgba(255,255,255,0.04); }
@@ -71,14 +68,14 @@ button, textarea, input { font-family: inherit; }
 .code-lang { font-family: var(--font-mono); font-size: 11px; color: var(--ash); }
 .code-copy { font-size: 11px; color: var(--ash); background: transparent; border: 0; }
 .code-copy:hover { color: var(--white); }
-.code-card pre { margin: 0; padding: 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.65; color: #c7d2fe; }
+.code-card pre { margin: 0; padding: 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.65; color: #d4d4d8; }
 
 @keyframes aion-think { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
 .think-dot { display: inline-block; width: 4px; height: 4px; border-radius: 999px; background: var(--ash); animation: aion-think 1.2s infinite ease-in-out; }
 .think-dot:nth-child(2) { animation-delay: 0.15s; }
 .think-dot:nth-child(3) { animation-delay: 0.3s; }
 
-::selection { background: var(--violet); color: var(--void); }
+::selection { background: rgba(255,255,255,0.24); color: var(--white); }
 
 * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.14) transparent; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }

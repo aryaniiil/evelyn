@@ -14,7 +14,7 @@ interface MessageListProps {
 
 function Avatar() {
   return (
-    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#9fe870]/10 ring-1 ring-[#9fe870]/20">
+    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/[0.08] ring-1 ring-white/10">
       <img src="/assets/mark.png" alt="" className="h-4 w-4 object-contain invert" />
     </span>
   )
@@ -76,7 +76,7 @@ export default function MessageList({ messages, busy, onRegenerate }: MessageLis
                   )}
                 </div>
                 {message.error ? (
-                  <div className="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.07] px-3.5 py-3 text-[13px] text-red-200/90">
+                  <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-[13px] text-[#d4d4d8]">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <div className="min-w-0 whitespace-pre-wrap break-words">{message.text}</div>
                   </div>

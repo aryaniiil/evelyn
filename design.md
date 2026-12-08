@@ -4,9 +4,9 @@ This file describes the **current site UI only**: visual language, tokens, layou
 
 ## Direction
 
-Gemini-like layered dark surfaces. The page is full-bleed and borderless between major zones. Separation comes from **tone**, not lines: the outer canvas is pure black, the navigation rail is slightly lighter, the workspace is lighter again, and panels/cards are lighter still. No gap, rounded seam, shadow, gradient, glow, or bright border between the sidebar and main content.
+Monochrome layered dark surfaces: only black, white and grays. The page is full-bleed and borderless between major zones. Separation comes from **tone**, not lines: the outer canvas is pure black, the navigation rail is slightly lighter, the workspace is lighter again, and panels/cards are lighter still. No gap, rounded seam, shadow, gradient, glow, or bright border between the sidebar and main content.
 
-The chat workspace follows AionUi's dark layout: a conversation rail, a centered transcript and a composer with a model picker. A lime green (`--aion`) is the single accent, used for primary actions, status dots and the active model.
+The chat workspace follows AionUi's dark layout: a conversation rail, a centered transcript and a composer with a model picker. Primary actions use a white fill with black text; status dots and availability markers are white/gray. No color accents anywhere in the active UI.
 
 ## Color tokens
 
@@ -124,17 +124,21 @@ No hero illustration, no card grid, no duplicate sections.
 
 Two panes, AionUi-inspired:
 
-- **Left rail (264px)**: Evelyn wordmark, lime **New chat** button, chat search, threads grouped by Today / Yesterday / Previous 7 days / Older, and a profile row with API status.
-- **Main**: 54px header with thread title, model chip and status; scrollable transcript; pinned composer.
+- **Left rail (264px)**: Evelyn wordmark, white **New chat** button, chat search, threads grouped by Today / Yesterday / Previous 7 days / Older, and a profile row with API status.
+- **Main**: 54px header with a **hamburger** (opens a navigation drawer with all other tabs and recent conversations), thread title, model chip, workspace button and status; scrollable transcript; pinned composer.
   - Assistant messages: avatar, name, model chip, markdown with code cards, hover actions.
   - User messages: `--surface-raised` bubble, right aligned.
-  - Empty state: centered greeting, four suggestion cards, and the composer.
-  - Composer: auto-resizing textarea, attach/context buttons, model picker, lime send button.
-  - A warning above the composer points to Settings when the selected model has no provider key or Codex sign-in.
+  - Empty state: centered greeting, four suggestion cards, current workspace row with **Change folder**, and the composer.
+  - Composer: auto-resizing textarea, attach/workspace buttons, model picker, white send button.
+  - A neutral warning above the composer points to Settings when the selected model has no provider key or Codex sign-in.
+
+### Workspace picker
+
+A modal used from Home, the chat header/composer and Settings. Browse drives and folders, paste an absolute path, filter subfolders, and choose **Use this folder** (per-conversation) or **Set as default**. The backend exposes `GET /api/folders` and `GET /api/workspaces`.
 
 ### Settings
 
-Sub-navigation (Models, Profile, Workspace, About) beside a content panel. Models holds the default-model picker, Codex account/sign-in, provider key cards and custom LiteLLM models.
+Sub-navigation (Models, Profile, Workspace, About) beside a content panel. Models holds the default-model picker, Codex account/sign-in, provider key cards and custom LiteLLM models. Workspace shows the current/default folders and opens the folder picker.
 
 ### Tasks
 
@@ -217,8 +221,10 @@ Chat has its own full-height shell (`components/chat/ChatView.tsx`):
 
 - **Conversation rail** (`ConversationSidebar.tsx`): wordmark, New chat, search, threads grouped by date, profile/status footer. Hidden below `md`; the header keeps New chat and Settings buttons.
 - **Transcript** (`MessageList.tsx`): assistant avatar + model chip + markdown; right-aligned user bubbles; hover actions (copy, feedback, regenerate); error bubbles; think dots while busy. Markdown and code cards live in `Markdown.tsx`.
-- **Composer** (`Composer.tsx`): auto-resizing textarea, attach/context buttons, `ModelPicker`, lime send button.
+- **Composer** (`Composer.tsx`): auto-resizing textarea, attach/workspace buttons, `ModelPicker`, white send button.
 - **Model picker** (`ModelPicker.tsx`): searchable, grouped by provider, availability dots, and a link to Settings. The same component is used in Settings → Models.
-- **Empty state**: greeting, four suggestion cards, setup warning when the selected model is unavailable, and the composer.
-- `components/App.tsx` owns threads/messages/model state and calls the local API (`lib/api.ts`). Chat is the default view; other screens use the classic sidebar shell.
+- **Navigation drawer** (`NavDrawer.tsx`): hamburger in the chat header opens all tabs grouped by section plus recent conversations.
+- **Workspace picker** (`WorkspacePicker.tsx`): folder browser with drive shortcuts, path input and default-folder action, used from Home, chat and Settings.
+- **Empty state**: greeting, four suggestion cards, current folder row, setup warning when the selected model is unavailable, and the composer.
+- `components/App.tsx` owns threads/messages/model/workspace state and calls the local API (`lib/api.ts`). **Home is the default view**; other screens use the classic sidebar shell. All active colors are monochrome.
 - Icons are Lucide React components; no icon font.

@@ -12,8 +12,8 @@ import SettingsScreen from '@/screens/Settings'
 import PlaceholderScreen from '@/screens/PlaceholderScreen'
 import {
   createThread, deleteThread as deleteThreadRequest, getSettings, getThread,
-  health, listModels, listThreads, runTurn, updateThread, type ModelInfo,
-  type Settings as SettingsBody, type ThreadMessage, type ThreadSummary,
+  health, listModels, listThreads, runTurn, updateSettings, updateThread,
+  type ModelInfo, type Settings as SettingsBody, type ThreadMessage, type ThreadSummary,
 } from '@/lib/api'
 
 const NAV: NavItem[] = [
@@ -94,7 +94,7 @@ function timeLabel(): string {
 }
 
 export default function App() {
-  const [view, setView] = useState('chat')
+  const [view, setView] = useState('home')
   const [models, setModels] = useState<ModelInfo[]>([])
   const [settings, setSettings] = useState<SettingsBody | null>(null)
   const [currentModel, setCurrentModel] = useState('')
@@ -105,6 +105,7 @@ export default function App() {
   const [online, setOnline] = useState(true)
   const [profileName, setProfileName] = useState('Clara Vance')
   const [query, setQuery] = useState('')
+  const [workspace, setWorkspace] = useState('')
 
   const refreshThreads = useCallback(async () => {
     try {
@@ -123,6 +124,7 @@ export default function App() {
       setSettings(settingsBody)
       setThreads(threadsBody.threads ?? [])
       setProfileName(settingsBody.profile_name ?? 'Clara Vance')
+      setWorkspace((current) => current || settingsBody.workspace || '')
       setCurrentModel((current) => current || listing.default_model || listing.models[0]?.id || '')
       setOnline(true)
     } catch {
@@ -154,6 +156,7 @@ export default function App() {
       const detail = await getThread(id)
       setMessages(detail.messages ?? [])
       if (detail.model) setCurrentModel(detail.model)
+      if (detail.workspace) setWorkspace(detail.workspace)
     } catch {
       setMessages([])
     }
@@ -183,12 +186,12 @@ export default function App() {
     try {
       let id = activeThreadId
       if (!id) {
-        const thread = await createThread(model)
+        const thread = await createThread(model, workspace)
         id = thread.id
         setActiveThreadId(id)
         setThreads((current) => [thread, ...current])
       }
-      const result = await runTurn(id, prompt, model)
+      const result = await runTurn(id, prompt, model, workspace)
       const failed = !result.final_response && Boolean(result.error)
       setMessages((current) => [
         ...current,
@@ -214,7 +217,7 @@ export default function App() {
       setBusy(false)
       void refreshThreads()
     }
-  }, [busy, currentModel, models, activeThreadId, refreshThreads])
+  }, [busy, currentModel, models, activeThreadId, workspace, refreshThreads])
 
   const changeModel = useCallback((id: string) => {
     setCurrentModel(id)
@@ -222,6 +225,18 @@ export default function App() {
       updateThread(activeThreadId, { model: id }).then(refreshThreads).catch(() => {})
     }
   }, [activeThreadId, refreshThreads])
+
+  const changeWorkspace = useCallback((path: string) => {
+    setWorkspace(path)
+    if (activeThreadId) {
+      updateThread(activeThreadId, { workspace: path }).then(refreshThreads).catch(() => {})
+    }
+  }, [activeThreadId, refreshThreads])
+
+  const setDefaultWorkspace = useCallback((path: string) => {
+    setWorkspace(path)
+    void updateSettings({ default_workspace: path }).then(refresh).catch(() => {})
+  }, [refresh])
 
   const changeProfileName = useCallback((name: string) => setProfileName(name), [])
 
@@ -252,6 +267,11 @@ export default function App() {
         onDelete={removeThread}
         onNavigate={setView}
         onManageModels={() => setView('profile')}
+        navItems={NAV}
+        navGroups={GROUPS}
+        workspace={workspace}
+        onWorkspaceChange={changeWorkspace}
+        onSetDefaultWorkspace={setDefaultWorkspace}
         profileName={profileName}
         online={online}
       />
@@ -270,7 +290,13 @@ export default function App() {
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {view === 'home' ? (
-            <Home onRun={send} messages={messages} onOpenChat={() => setView('chat')} />
+            <Home
+              onRun={send}
+              messages={messages}
+              onOpenChat={() => setView('chat')}
+              workspace={workspace}
+              onWorkspaceChange={changeWorkspace}
+            />
           ) : view === 'profile' ? (
             <SettingsScreen
               settings={settings}
@@ -278,6 +304,7 @@ export default function App() {
               currentModel={currentModel}
               profileName={profileName}
               onDefaultModelChange={setCurrentModel}
+              onDefaultWorkspaceChange={setDefaultWorkspace}
               onProfileName={changeProfileName}
               onRefresh={refresh}
             />

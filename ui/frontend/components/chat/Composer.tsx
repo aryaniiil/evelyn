@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Loader2, Paperclip, Plus } from 'lucide-react'
+import { ArrowUp, FolderOpen, Loader2, Paperclip } from 'lucide-react'
 import type { ModelInfo } from '@/lib/api'
 import ModelPicker from '@/components/chat/ModelPicker'
 
@@ -12,11 +12,12 @@ interface ComposerProps {
   model: string
   onModelChange: (id: string) => void
   onManageModels?: () => void
+  onPickWorkspace?: () => void
   placeholder?: string
 }
 
 export default function Composer({
-  onSend, busy, models, model, onModelChange, onManageModels,
+  onSend, busy, models, model, onModelChange, onManageModels, onPickWorkspace,
   placeholder = 'Send a message, upload files, or create a task…',
 }: ComposerProps) {
   const [draft, setDraft] = useState('')
@@ -57,8 +58,13 @@ export default function Composer({
           <button type="button" title="Attach files" className="grid h-8 w-8 place-items-center rounded-lg text-[#9a9aa3] hover:bg-white/[0.06] hover:text-white">
             <Paperclip className="h-4 w-4" />
           </button>
-          <button type="button" title="Add context" className="grid h-8 w-8 place-items-center rounded-lg text-[#9a9aa3] hover:bg-white/[0.06] hover:text-white">
-            <Plus className="h-4 w-4" />
+          <button
+            type="button"
+            onClick={onPickWorkspace}
+            title="Select workspace folder"
+            className="grid h-8 w-8 place-items-center rounded-lg text-[#9a9aa3] hover:bg-white/[0.06] hover:text-white"
+          >
+            <FolderOpen className="h-4 w-4" />
           </button>
 
           <ModelPicker
@@ -74,7 +80,7 @@ export default function Composer({
             onClick={send}
             disabled={!draft.trim() || busy}
             title={busy ? 'Working…' : 'Send'}
-            className="ml-auto grid h-8 w-8 place-items-center rounded-full bg-[#9fe870] text-[#0c1305] transition-all hover:bg-[#b4f38a] disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-[#6f6f78]"
+            className="ml-auto grid h-8 w-8 place-items-center rounded-full bg-white text-black transition-all hover:bg-white/85 disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-[#6f6f78]"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
           </button>

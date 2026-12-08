@@ -105,6 +105,32 @@ def test_litellm_turn_with_a_stubbed_completion(tmp_path, monkeypatch) -> None:
     assert agent.get_thread(thread.id).messages[-1]["role"] == "assistant"
 
 
+def test_workspace_browsing_and_thread_workspace(tmp_path, monkeypatch) -> None:
+    import evelyn.agent as agent_module
+
+    monkeypatch.setattr(agent_module, "THREADS_FILE", tmp_path / "threads.json")
+    monkeypatch.setattr(agent_module, "CONFIG_DIR", tmp_path)
+    agent = EvelynAgent(workspace=str(tmp_path))
+    agent.settings = {
+        "providers": {}, "custom_models": [], "default_workspace": None, "default_model": None,
+    }
+    project = tmp_path / "project"
+    project.mkdir()
+
+    listing = agent.browse_folders(str(tmp_path))
+    assert any(folder["name"] == "project" for folder in listing["folders"])
+
+    thread = asyncio.run(agent.create_thread("openai/gpt-5", str(project)))
+    assert thread.workspace == str(project.resolve())
+    assert agent.workspace_for(thread) == str(project.resolve())
+
+    updated = agent.update_thread(thread.id, workspace=str(tmp_path))
+    assert updated.workspace == str(tmp_path.resolve())
+
+    with pytest.raises(ValueError, match="does not exist"):
+        agent.resolve_workspace(str(tmp_path / "missing"))
+
+
 def test_litellm_turn_without_a_key_explains_the_fix(tmp_path, monkeypatch) -> None:
     import evelyn.agent as agent_module
 

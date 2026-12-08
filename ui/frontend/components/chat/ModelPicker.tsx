@@ -57,7 +57,7 @@ export default function ModelPicker({ models, value, onChange, onManage, align =
         title={selected?.name ?? 'Select model'}
         className="flex h-7 max-w-[220px] items-center gap-1.5 rounded-lg px-2 text-[12px] text-[#c7c7cd] transition-colors hover:bg-white/[0.06] hover:text-white"
       >
-        <Cpu className="h-3.5 w-3.5 shrink-0 text-[#9fe870]" />
+        <Cpu className="h-3.5 w-3.5 shrink-0 text-[#d4d4d8]" />
         <span className="truncate">{selected?.name ?? 'Select model'}</span>
         <ChevronDown className={cn('h-3 w-3 shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
@@ -100,7 +100,7 @@ export default function ModelPicker({ models, value, onChange, onManage, align =
                     <span
                       className={cn(
                         'h-1.5 w-1.5 shrink-0 rounded-full',
-                        model.available ? 'bg-[#9fe870]' : 'bg-[#5b5b63]',
+                        model.available ? 'bg-white/80' : 'bg-[#5b5b63]',
                       )}
                     />
                     <span className="min-w-0 flex-1">
@@ -109,7 +109,7 @@ export default function ModelPicker({ models, value, onChange, onManage, align =
                         {model.available ? (model.engine === 'codex' ? 'Codex agent' : model.description || model.id) : model.reason}
                       </span>
                     </span>
-                    {model.id === value && <Check className="h-3.5 w-3.5 shrink-0 text-[#9fe870]" />}
+                    {model.id === value && <Check className="h-3.5 w-3.5 shrink-0 text-white" />}
                   </button>
                 ))}
               </div>

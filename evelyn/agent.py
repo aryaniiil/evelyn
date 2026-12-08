@@ -60,6 +60,23 @@ def _now_iso() -> str:
     return datetime.now().strftime("%H:%M")
 
 
+def _drive_roots() -> list[dict[str, str]]:
+    """Top-level folders offered by the workspace browser."""
+    roots: list[dict[str, str]] = []
+    if os.name == "nt":
+        import string
+
+        for letter in string.ascii_uppercase:
+            path = f"{letter}:\\"
+            if os.path.isdir(path):
+                roots.append({"name": path, "path": path})
+    else:
+        for path in (str(Path.home()), "/"):
+            if os.path.isdir(path):
+                roots.append({"name": path, "path": path})
+    return roots
+
+
 @dataclass
 class ThreadRecord:
     """One conversation owned by Evelyn, persisted across restarts."""
@@ -69,6 +86,7 @@ class ThreadRecord:
     title: str = "New conversation"
     engine: str = "codex"
     remote_id: str | None = None
+    workspace: str | None = None
     messages: list[dict[str, Any]] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
@@ -79,6 +97,7 @@ class ThreadRecord:
             "model": self.model,
             "title": self.title,
             "engine": self.engine,
+            "workspace": self.workspace,
             "message_count": len(self.messages),
             "created_at": self.created_at,
             "updated_at": self.updated_at,
@@ -91,6 +110,7 @@ class ThreadRecord:
             "title": self.title,
             "engine": self.engine,
             "remote_id": self.remote_id,
+            "workspace": self.workspace,
             "messages": self.messages,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
@@ -104,6 +124,7 @@ class ThreadRecord:
             title=data.get("title") or "New conversation",
             engine=data.get("engine") or "codex",
             remote_id=data.get("remote_id"),
+            workspace=data.get("workspace"),
             messages=list(data.get("messages") or []),
             created_at=float(data.get("created_at") or time.time()),
             updated_at=float(data.get("updated_at") or time.time()),
@@ -234,6 +255,92 @@ class EvelynAgent:
         login = dict(self._login) if self._login else {"status": "idle"}
         return {"authenticated": ready, "login": login}
 
+    # -------------------------------------------------------------- Workspaces
+    def resolve_workspace(self, path: str | Path | None = None) -> str:
+        """Validate a workspace path and return its absolute form."""
+        candidate = Path(path).expanduser() if path else Path(
+            self.settings.get("default_workspace") or self.workspace
+        )
+        try:
+            resolved = candidate.resolve()
+        except OSError as exc:
+            raise ValueError(f"Invalid folder path: {candidate}") from exc
+        if not resolved.is_dir():
+            raise ValueError(f"Folder does not exist: {resolved}")
+        return str(resolved)
+
+    def workspace_for(self, record: ThreadRecord | None = None) -> str:
+        """Workspace used by a conversation, falling back to the default."""
+        if record and record.workspace:
+            try:
+                return self.resolve_workspace(record.workspace)
+            except ValueError:
+                pass
+        return self.resolve_workspace()
+
+    def browse_folders(self, path: str | None = None) -> dict[str, Any]:
+        """List child folders of ``path``; list drives when ``path`` is empty."""
+        home = str(Path.home().resolve())
+        roots = _drive_roots()
+        if not path:
+            return {"path": None, "parent": None, "home": home, "roots": roots, "folders": []}
+        current = Path(self.resolve_workspace(path))
+        folders: list[dict[str, str]] = []
+        try:
+            with os.scandir(current) as entries:
+                for entry in entries:
+                    try:
+                        if not entry.is_dir(follow_symlinks=False) or entry.name.startswith("."):
+                            continue
+                        folders.append(
+                            {"name": entry.name, "path": str(Path(entry.path).resolve())}
+                        )
+                    except OSError:
+                        continue
+        except OSError as exc:
+            raise ValueError(f"Cannot read folder: {exc}") from exc
+        folders.sort(key=lambda item: item["name"].lower())
+        parent = str(current.parent) if current.parent != current else None
+        return {
+            "path": str(current),
+            "parent": parent,
+            "home": home,
+            "roots": roots,
+            "folders": folders[:400],
+        }
+
+    def workspaces(self) -> list[dict[str, str]]:
+        """Quick-access workspaces for the folder picker."""
+        items: list[dict[str, str]] = []
+        seen: set[str] = set()
+
+        def add(path: str | None, label: str, source: str) -> None:
+            if not path or path in seen:
+                return
+            try:
+                resolved = self.resolve_workspace(path)
+            except ValueError:
+                return
+            seen.add(resolved)
+            items.append(
+                {
+                    "path": resolved,
+                    "name": label or Path(resolved).name or resolved,
+                    "source": source,
+                }
+            )
+
+        add(self.settings.get("default_workspace"), "Default workspace", "default")
+        home = Path.home()
+        for name in ("Desktop", "Documents", "Downloads", "Projects"):
+            add(str(home / name), name, "shortcut")
+        add(str(home), "Home", "shortcut")
+        add(self.workspace, Path(self.workspace).name or "Evelyn", "runtime")
+        for record in self.list_threads():
+            if record.workspace:
+                add(record.workspace, Path(record.workspace).name or record.workspace, "recent")
+        return items
+
     # ------------------------------------------------------------------ Models
     async def model_list(self) -> dict[str, Any]:
         models = all_models(self.settings, await self.codex_models(), await self.codex_ready())
@@ -268,12 +375,14 @@ class EvelynAgent:
             os.replace(tmp, THREADS_FILE)
 
     # ----------------------------------------------------------------- Threads
-    async def create_thread(self, model: str | None = None) -> ThreadRecord:
+    async def create_thread(
+        self, model: str | None = None, workspace: str | None = None
+    ) -> ThreadRecord:
         """Create a conversation record. Codex threads are started on first run."""
         if not model:
             listing = await self.model_list()
             model = listing["default_model"]
-        record = ThreadRecord(id=str(uuid.uuid4()), model=model)
+        record = ThreadRecord(id=str(uuid.uuid4()), model=model, workspace=self.resolve_workspace(workspace))
         if model:
             try:
                 record.engine = resolve_model(model, self.settings).engine
@@ -298,7 +407,14 @@ class EvelynAgent:
         del self.threads[thread_id]
         self._save_threads()
 
-    def update_thread(self, thread_id: str, *, title: str | None = None, model: str | None = None) -> ThreadRecord:
+    def update_thread(
+        self,
+        thread_id: str,
+        *,
+        title: str | None = None,
+        model: str | None = None,
+        workspace: str | None = None,
+    ) -> ThreadRecord:
         record = self.get_thread(thread_id)
         if title is not None:
             record.title = title.strip() or record.title
@@ -308,16 +424,28 @@ class EvelynAgent:
                 record.engine = resolve_model(model, self.settings).engine
             except ValueError:
                 pass
+        if workspace:
+            record.workspace = self.resolve_workspace(workspace)
         record.updated_at = time.time()
         self._save_threads()
         return record
 
     # -------------------------------------------------------------------- Runs
-    async def run(self, thread_id: str, prompt: str, model: str | None = None) -> dict[str, Any]:
+    async def run(
+        self,
+        thread_id: str,
+        prompt: str,
+        model: str | None = None,
+        workspace: str | None = None,
+    ) -> dict[str, Any]:
         """Run one turn on a thread and return a JSON-safe result."""
         record = self.get_thread(thread_id)
         if model:
             record.model = model
+        if workspace:
+            record.workspace = self.resolve_workspace(workspace)
+        if not record.workspace:
+            record.workspace = self.resolve_workspace()
         resolved = resolve_model(record.model, self.settings)
         record.engine = resolved.engine
         if record.title in ("", "New conversation"):
@@ -360,6 +488,7 @@ class EvelynAgent:
             "usage": result.get("usage"),
             "model": resolved.id,
             "model_name": resolved.name,
+            "workspace": record.workspace,
         }
 
     async def _run_codex(self, record: ThreadRecord, resolved: ResolvedModel, prompt: str) -> dict[str, Any]:
@@ -371,15 +500,16 @@ class EvelynAgent:
                 401,
             )
         model = resolved.model or None
+        workspace = self.workspace_for(record)
         thread = None
         if record.remote_id:
             try:
-                thread = await self.codex.thread_resume(record.remote_id, cwd=self.workspace, model=model)
+                thread = await self.codex.thread_resume(record.remote_id, cwd=workspace, model=model)
             except Exception:
                 thread = None
         if thread is None:
             thread = await self.codex.thread_start(
-                cwd=self.workspace, sandbox=Sandbox.workspace_write, model=model
+                cwd=workspace, sandbox=Sandbox.workspace_write, model=model
             )
             record.remote_id = thread.id
         result = await thread.run(prompt)
@@ -414,7 +544,9 @@ class EvelynAgent:
             for message in record.messages
             if not message.get("error") and message.get("text")
         ][-40:]
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}, *history]
+        workspace = self.workspace_for(record)
+        system_prompt = f"{SYSTEM_PROMPT}\nThe user's current workspace folder is: {workspace}"
+        messages = [{"role": "system", "content": system_prompt}, *history]
         kwargs: dict[str, Any] = {
             "model": resolved.model,
             "messages": messages,
@@ -473,18 +605,29 @@ class EvelynAgent:
     def public_settings(self) -> dict[str, Any]:
         return {
             "default_model": self.settings.get("default_model"),
+            "default_workspace": self.settings.get("default_workspace"),
             "profile_name": self.settings.get("profile_name"),
             "providers": [provider_public(provider_id, self.settings) for provider_id in PROVIDERS],
             "custom_models": [custom_public(entry) for entry in self.settings.get("custom_models") or []],
-            "workspace": self.workspace,
+            "workspace": self.resolve_workspace(),
             "config_dir": str(CONFIG_DIR),
         }
 
-    def update_preferences(self, *, default_model: str | None = None, profile_name: str | None = None) -> dict[str, Any]:
+    def update_preferences(
+        self,
+        *,
+        default_model: str | None = None,
+        default_workspace: str | None = None,
+        profile_name: str | None = None,
+    ) -> dict[str, Any]:
         if default_model is not None:
             if default_model:
                 resolve_model(default_model, self.settings)  # validate
             self.settings["default_model"] = default_model or None
+        if default_workspace is not None:
+            self.settings["default_workspace"] = (
+                self.resolve_workspace(default_workspace) if default_workspace else None
+            )
         if profile_name is not None:
             self.settings["profile_name"] = profile_name
         save_settings(self.settings)

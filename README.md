@@ -14,10 +14,13 @@ python -m evelyn.cli --list-models
 
 ## Models and sign-in
 
+- **Home** is the entry point. Open **Chat** from the sidebar or the hamburger button in the chat header.
 - Open **Settings → Models** in the app to pick a default model, connect providers, or add a custom LiteLLM model.
 - **Codex** uses an existing Codex/ChatGPT login, the in-app *Sign in with ChatGPT* device flow, or `CODEX_API_KEY`.
 - Other providers use their API key from Settings or the environment (`.env`). Copy `.env.example` to `.env` and fill in only what you use; never commit it.
+- Use **Change folder** on Home, the folder button in the chat composer, or **Settings → Workspace → Change folder** to pick the workspace. Each conversation stores its own folder; Codex runs with it as the working directory. Defaults are saved in `~/.evelyn/settings.json`.
 - Settings and conversation history are stored in `~/.evelyn/` (`settings.json`, `threads.json`). Override with `EVELYN_CONFIG_DIR`.
+- The UI is monochrome by design; no color accents are used.
 
 ## Layout
 

@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Check, ChevronRight, Cpu, FolderGit2, Info, KeyRound, Loader2, LogOut, Plus,
-  RefreshCw, Trash2, UserRound,
+  Check, ChevronRight, Cpu, FolderOpen, FolderGit2, Info, KeyRound, Loader2, LogOut,
+  Plus, RefreshCw, Trash2, UserRound,
 } from 'lucide-react'
 import {
   addCustomModel, clearProvider, codexLoginApiKey, codexLoginDevice, codexLogout,
@@ -11,6 +11,7 @@ import {
   type CodexStatus, type ModelInfo, type Settings,
 } from '@/lib/api'
 import ModelPicker from '@/components/chat/ModelPicker'
+import WorkspacePicker from '@/components/chat/WorkspacePicker'
 import { cn } from '@/lib/utils'
 
 interface SettingsScreenProps {
@@ -19,6 +20,7 @@ interface SettingsScreenProps {
   currentModel: string
   profileName: string
   onDefaultModelChange: (id: string) => void
+  onDefaultWorkspaceChange?: (path: string) => void
   onProfileName: (name: string) => void
   onRefresh: () => Promise<void> | void
 }
@@ -33,9 +35,11 @@ const SECTIONS: { id: Section; label: string; icon: typeof Cpu }[] = [
 ]
 
 export default function SettingsScreen({
-  settings, models, currentModel, profileName, onDefaultModelChange, onProfileName, onRefresh,
+  settings, models, currentModel, profileName, onDefaultModelChange,
+  onDefaultWorkspaceChange, onProfileName, onRefresh,
 }: SettingsScreenProps) {
   const [section, setSection] = useState<Section>('models')
+  const [pickerOpen, setPickerOpen] = useState(false)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Record<string, { api_key: string; base_url: string }>>({})
@@ -118,6 +122,15 @@ export default function SettingsScreen({
     })
   }
 
+  const saveDefaultWorkspace = (path: string) => {
+    void run('workspace', async () => {
+      await updateSettings({ default_workspace: path })
+      onDefaultWorkspaceChange?.(path)
+      await onRefresh()
+      flash('ok', 'Default workspace updated.')
+    })
+  }
+
   const startCodexLogin = () => {
     void run('codex-login', async () => {
       const state = await codexLoginDevice()
@@ -194,8 +207,8 @@ export default function SettingsScreen({
             className={cn(
               'mb-4 flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px]',
               notice.kind === 'ok'
-                ? 'border-[#9fe870]/20 bg-[#9fe870]/[0.06] text-[#c6f5a4]'
-                : 'border-red-500/20 bg-red-500/[0.06] text-red-200',
+                ? 'border-white/10 bg-white/[0.05] text-[#d4d4d8]'
+                : 'border-white/10 bg-white/[0.04] text-[#d4d4d8]',
             )}
           >
             {notice.kind === 'ok' ? <Check className="h-3.5 w-3.5" /> : <Info className="h-3.5 w-3.5" />}
@@ -214,7 +227,7 @@ export default function SettingsScreen({
 
             <section className="rounded-2xl border border-white/[0.07] bg-[#17171a] p-4">
               <div className="flex items-center gap-2">
-                <Cpu className="h-4 w-4 text-[#9fe870]" />
+                <Cpu className="h-4 w-4 text-[#d4d4d8]" />
                 <h2 className="text-[13px] font-semibold text-white">Default model</h2>
               </div>
               <p className="mt-1 text-[11.5px] text-[#73737c]">Used for new conversations and the chat composer.</p>
@@ -231,10 +244,10 @@ export default function SettingsScreen({
 
             <section className="rounded-2xl border border-white/[0.07] bg-[#17171a] p-4">
               <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-[#9fe870]" />
+                <KeyRound className="h-4 w-4 text-[#d4d4d8]" />
                 <h2 className="text-[13px] font-semibold text-white">Codex account</h2>
-                <span className={cn('ml-auto flex items-center gap-1.5 font-mono text-[10px]', codex?.authenticated ? 'text-[#9fe870]' : 'text-[#73737c]')}>
-                  <span className={cn('h-1.5 w-1.5 rounded-full', codex?.authenticated ? 'bg-[#9fe870]' : 'bg-[#5b5b63]')} />
+                <span className={cn('ml-auto flex items-center gap-1.5 font-mono text-[10px]', codex?.authenticated ? 'text-white' : 'text-[#73737c]')}>
+                  <span className={cn('h-1.5 w-1.5 rounded-full', codex?.authenticated ? 'bg-white/80' : 'bg-[#5b5b63]')} />
                   {codex?.authenticated ? 'signed in' : 'not signed in'}
                 </span>
               </div>
@@ -246,7 +259,7 @@ export default function SettingsScreen({
                 <button
                   onClick={startCodexLogin}
                   disabled={saving === 'codex-login'}
-                  className="flex items-center gap-1.5 rounded-lg bg-[#9fe870] px-3 py-1.5 text-[11.5px] font-semibold text-[#0c1305] hover:bg-[#b4f38a] disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-[11.5px] font-semibold text-black hover:bg-white/85 disabled:opacity-50"
                 >
                   {saving === 'codex-login' ? <Loader2 className="h-3 w-3 animate-spin" /> : <KeyRound className="h-3 w-3" />}
                   Sign in with ChatGPT
@@ -259,11 +272,11 @@ export default function SettingsScreen({
               </div>
 
               {codex?.login.status === 'pending' && codex.login.user_code && (
-                <div className="mt-3 rounded-xl border border-[#9fe870]/20 bg-[#9fe870]/[0.05] px-3.5 py-3">
-                  <p className="text-[11.5px] text-[#c6f5a4]">Enter this code at the ChatGPT login page:</p>
+                <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
+                  <p className="text-[11.5px] text-[#d4d4d8]">Enter this code at the ChatGPT login page:</p>
                   <p className="mt-1 font-mono text-[18px] font-semibold tracking-[0.18em] text-white">{codex.login.user_code}</p>
                   {codex.login.verification_url && (
-                    <a href={codex.login.verification_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[11.5px] text-[#9fe870] underline underline-offset-2">
+                    <a href={codex.login.verification_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[11.5px] text-white underline underline-offset-2">
                       {codex.login.verification_url}
                     </a>
                   )}
@@ -273,7 +286,7 @@ export default function SettingsScreen({
                 </div>
               )}
               {codex?.login.status === 'error' && (
-                <p className="mt-2 text-[11.5px] text-red-300">{codex.login.error ?? 'Codex login failed.'}</p>
+                <p className="mt-2 text-[11.5px] text-[#d4d4d8]">{codex.login.error ?? 'Codex login failed.'}</p>
               )}
 
               <div className="mt-3 flex gap-1.5">
@@ -301,7 +314,7 @@ export default function SettingsScreen({
                   return (
                     <div key={provider.id} className="rounded-xl border border-white/[0.07] bg-[#17171a] p-3">
                       <div className="flex items-center gap-2">
-                        <span className={cn('h-1.5 w-1.5 rounded-full', provider.configured ? 'bg-[#9fe870]' : 'bg-[#5b5b63]')} />
+                        <span className={cn('h-1.5 w-1.5 rounded-full', provider.configured ? 'bg-white/80' : 'bg-[#5b5b63]')} />
                         <span className="text-[12.5px] font-medium text-[#ededf0]">{provider.name}</span>
                         <span className="ml-auto font-mono text-[9.5px] text-[#5e5e67]">
                           {provider.key_hint ? `${provider.key_hint}${provider.key_source === 'env' ? ' · env' : ''}` : 'no key'}
@@ -324,7 +337,7 @@ export default function SettingsScreen({
                           {saving === provider.id ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Save'}
                         </button>
                         {provider.configured && provider.key_source === 'settings' && (
-                          <button onClick={() => removeProvider(provider.id)} title="Clear saved key" className="rounded-md px-1.5 text-[#73737c] hover:bg-white/[0.06] hover:text-red-300">
+                          <button onClick={() => removeProvider(provider.id)} title="Clear saved key" className="rounded-md px-1.5 text-[#73737c] hover:bg-white/[0.06] hover:text-white">
                             <Trash2 className="h-3 w-3" />
                           </button>
                         )}
@@ -357,7 +370,7 @@ export default function SettingsScreen({
                     <div key={entry.id} className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-2.5 py-1.5">
                       <span className="text-[12px] text-[#ededf0]">{entry.name}</span>
                       <span className="truncate font-mono text-[10px] text-[#6f6f78]">{entry.model}</span>
-                      <button onClick={() => deleteCustom(entry.id)} className="ml-auto text-[#73737c] hover:text-red-300">
+                      <button onClick={() => deleteCustom(entry.id)} className="ml-auto text-[#73737c] hover:text-white">
                         <Trash2 className="h-3 w-3" />
                       </button>
                     </div>
@@ -445,17 +458,28 @@ export default function SettingsScreen({
             </header>
             <div className="mt-5 space-y-2">
               {[
-                ['Workspace', settings?.workspace],
+                ['Current workspace', settings?.workspace],
+                ['Default workspace', settings?.default_workspace ?? 'Not set'],
                 ['Config & history', settings?.config_dir],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-xl border border-white/[0.07] bg-[#17171a] px-3.5 py-3">
-                  <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5e5e67]">{label}</p>
-                  <p className="mt-1 break-all font-mono text-[11.5px] text-[#c7c7cd]">{value ?? '…'}</p>
+                <div key={label} className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-[#17171a] px-3.5 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#5e5e67]">{label}</p>
+                    <p className="mt-1 break-all font-mono text-[11.5px] text-[#c7c7cd]">{value ?? '…'}</p>
+                  </div>
+                  {label === 'Current workspace' && (
+                    <button
+                      onClick={() => setPickerOpen(true)}
+                      className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-[11px] text-white hover:bg-white/[0.06]"
+                    >
+                      <FolderOpen className="h-3 w-3" /> Change folder
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
             <p className="mt-3 text-[11px] text-[#5e5e67]">
-              Set <code className="font-mono">EVELYN_WORKSPACE</code> and <code className="font-mono">EVELYN_CONFIG_DIR</code> to change these.
+              The chosen folder is used as the agent&apos;s working directory. Set <code className="font-mono">EVELYN_WORKSPACE</code> to override the startup default.
             </p>
           </div>
         )}
@@ -479,6 +503,14 @@ export default function SettingsScreen({
           </div>
         )}
       </div>
+
+      <WorkspacePicker
+        open={pickerOpen}
+        current={settings?.workspace ?? ''}
+        onSelect={saveDefaultWorkspace}
+        onClose={() => setPickerOpen(false)}
+        onSetDefault={saveDefaultWorkspace}
+      />
     </div>
   )
 }
