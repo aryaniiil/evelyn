@@ -4,6 +4,12 @@ Last updated: 2026-12-07 · branch `develop` · `origin` = `https://github.com/a
 
 Append new entries at the top with date, commit, and a one-line outcome. Keep this file current; `AGENTS.md` links to it.
 
+## Latest
+
+- 2026-12-07 · pending · AionUi dark chat workspace + multi-model runtime (Codex SDK + LiteLLM), model picker in the composer and Settings, Codex sign-in flow.
+- 2026-12-07 · `3f93f805` · Borrowed AionUi toolbar, assistant cards, Recent panel, and status dot.
+- 2026-12-07 · pending · Rebuilt chat transcript with AionUi-style markdown/code rendering: assistant avatar, model chip, hover actions, code cards with language header/copy, think dots, and "Work in a project" pill.
+
 ## Current state
 
 Evelyn is a personal agent with a **Next.js desktop UI** and a **Python Codex SDK backend**. DeepSeek Harness was fully removed on purpose. Do not restore it.
@@ -12,20 +18,22 @@ Evelyn is a personal agent with a **Next.js desktop UI** and a **Python Codex SD
 
 - UI: Next.js 15 App Router, React 19, TypeScript, Tailwind CSS v4, shadcn, Lucide icons.
 - Desktop shell: Tauri v2 (`ui/src-tauri/`).
-- Backend: Python FastAPI + `openai-codex` SDK (`evelyn/`).
-- Auth: existing Codex login / `CODEX_API_KEY`; no credentials in Git.
+- Backend: Python FastAPI + `openai-codex` SDK (`evelyn/`) + LiteLLM for non-Codex models.
+- Auth: existing Codex login / `CODEX_API_KEY`, plus per-provider API keys from Settings or env; no credentials in Git.
 
 ### Important paths
 
 - `AGENTS.md` — standing rules.
 - `design.md` — current UI design reference (tokens, shell, components, screens).
 - `WORKLOG.md` — this file.
-- `evelyn/agent.py` — `AsyncCodex` wrapper and thread store.
+- `evelyn/agent.py` — `AsyncCodex` wrapper, LiteLLM routing, thread store and Codex login.
+- `evelyn/models.py` — provider catalog, model resolution and availability.
+- `evelyn/settings.py` — local settings (providers, keys, default model) and `.env` loader.
 - `evelyn/server.py` — local JSON API; serves `ui/frontend/out`.
 - `ui/frontend/app/` — Next App Router (`layout.tsx`, `page.tsx`, `globals.css`).
-- `ui/frontend/components/ui/` — shadcn primitives and `ruixen-moon-chat.tsx`.
-- `ui/frontend/components/` — app shell: `App.tsx`, `TopNav.tsx`, `Sidebar.tsx`, `HistoryPanel.tsx`, `ChatTranscript.tsx`.
-- `ui/frontend/screens/` — `Home.tsx`, `PlaceholderScreen.tsx`.
+- `ui/frontend/components/chat/` — AionUi-style chat: `ChatView`, `ConversationSidebar`, `MessageList`, `Composer`, `ModelPicker`, `Markdown`.
+- `ui/frontend/components/` — shared shell: `App.tsx`, `Sidebar.tsx`.
+- `ui/frontend/screens/` — `Home.tsx`, `Settings.tsx`, `PlaceholderScreen.tsx`.
 - `ui/frontend/lib/` — `api.ts`, `utils.ts`.
 - `ui/frontend/public/assets/` — Evelyn wordmark and favicon.
 - `ui/frontend/legacy/` — old vanilla UI, kept for reference, not served.
@@ -43,6 +51,9 @@ python -m evelyn.cli "task"
 
 ## What was done recently
 
+- Replaced the chat UI with an AionUi-inspired dark workspace: conversation sidebar, centered transcript, assistant avatar/model chip, markdown + code cards, think dots, and a composer with a model picker. Added a full Settings screen (Models, Profile, Workspace, About).
+- Added a multi-model runtime: `evelyn/models.py` catalogs Codex models (from the SDK) plus LiteLLM providers; `evelyn/agent.py` routes Codex models through the Codex SDK and everything else through LiteLLM, with per-thread history persisted to `~/.evelyn/threads.json`.
+- Added Codex sign-in (ChatGPT device code or API key) and provider key management. Keys live in `~/.evelyn/settings.json` or environment variables, never in Git.
 - `53d3f3ee` — Tightened empty-state spacing, right-aligned icon-only navbar with long wordmark, and rebuilt conversation transcripts using patterns from DeepSeek Harness chat code: centered 748px column, right-aligned user bubbles, assistant action rows (copy/feedback/regenerate), code blocks, and a full composer with mode/model pills.
 - `9755f0c9` — Replaced the static Unsplash background with a blurred blue-violet moon horizon that fades without a hard edge; navbar became icon-only.
 - `7ea6dec4` — Made the rail↔chat shell change a 300ms crossfade; removed the empty-state bottom gap.
@@ -54,31 +65,36 @@ python -m evelyn.cli "task"
 ## API contract
 
 - `GET /api/health` → `{ status, engine }`
-- `POST /api/threads` → `{ thread_id }`
-- `GET /api/threads` → `{ threads: [{ id, model }] }`
-- `POST /api/threads/{id}/run` body `{ prompt }` → `{ thread_id, status, final_response, error, usage }`
+- `GET /api/models` → `{ models, default_model, providers, codex_authenticated }`
+- `GET/PATCH /api/settings`; `PUT/DELETE /api/providers/{id}`; `POST/DELETE /api/models/custom`
+- `GET /api/codex/status`; `POST /api/codex/login/device`; `POST /api/codex/login/api-key`; `POST /api/codex/logout`
+- `POST /api/threads` body `{ model? }` → thread summary
+- `GET /api/threads` → `{ threads }`; `GET/PATCH/DELETE /api/threads/{id}`
+- `POST /api/threads/{id}/run` body `{ prompt, model? }` → `{ thread_id, status, final_response, error, usage, model, model_name }`
 
-The UI hardcodes `http://127.0.0.1:8787` in `ui/frontend/lib/api.ts`.
+Thread ids are Evelyn UUIDs; a Codex thread id is stored as `remote_id` when the first Codex turn runs. The UI hardcodes `http://127.0.0.1:8787` in `ui/frontend/lib/api.ts`.
 
 ## Verified
 
 - `npm run build:ui` passes and exports to `ui/frontend/out/`.
-- API serves the exported Next app: `GET /` returns 200 with `_next` assets.
-- Browser checks: no console errors, wordmark loads, navbar has icons only, nav items right-aligned, moon gradient node present, no Unsplash image.
-- `POST /api/threads` succeeded using existing Codex auth.
-- `python -m pytest -q tests` passed earlier (2 offline tests).
+- `python -m pytest -q tests` → 8 passed (offline; includes a stubbed LiteLLM completion).
+- `cargo check --manifest-path ui/src-tauri/Cargo.toml` passes (Tauri shell compiles).
+- API exercised on `127.0.0.1:8787`: model listing, thread create/run/delete, provider key save/clear, custom model add/remove, Codex status. Missing credentials return clear 400/401 messages.
+- Browser DOM checks: chat renders, send produces the Codex sign-in error bubble, model picker lists 43 models across 14 providers, Settings renders every provider card, Codex device login displayed a code and `https://auth.openai.com/codex/device`.
+- No successful live model turn was possible: Codex is not signed in, no provider keys are set, and no local Ollama/LM Studio server is running. A real Codex turn was attempted and returned 401 from `api.openai.com` before sign-in.
 
 ## Not yet verified / known gaps
 
-- A full live model turn through `POST /api/threads/{id}/run` has **not** been run end-to-end in the UI.
-- Tauri window has not been launched after the Next.js migration; `cargo build` of the shell succeeded before migration. Re-check `npm run tauri:dev`.
+- Complete a live turn after signing in to Codex, or after adding a provider key / local model server. The LiteLLM path is covered by a stubbed test, not a live provider call.
+- Tauri window has not been launched after the Next.js migration (`cargo check` passes; launching needs a visible desktop). Re-check `npm run tauri:dev` when a window can be opened.
+- Screenshots could not be captured in this session (no visible desktop window); UI checks used the accessibility tree and DOM instead.
 - Generated files: `ui/frontend/out/`, `.next/`, `node_modules/`, and `*.tsbuildinfo` are gitignored.
 - `inspiration/vercel-design-guidelines.md` and `resend-style-reference.md` are references only; the active design is `design.md`.
 
 ## Rules for the next agent
 
 - Do not restore DeepSeek Harness or add its dependencies back.
-- Keep shadcn primitives in `components/ui/`; app components in `components/`; screens in `screens/`.
+- Keep shadcn primitives in `components/ui/`; app components in `components/`; chat components in `components/chat/`; screens in `screens/`.
 - Keep icons as Lucide React components; no icon font.
-- Keep credentials out of Git. Report clearly when no live model call was made.
+- Keep credentials out of Git. Runtime keys live in `~/.evelyn/settings.json` or `.env`; never commit either file.
 - After UI changes: `npm run build:ui`, reload the API-served page, check browser console, and append a line here.

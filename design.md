@@ -6,6 +6,8 @@ This file describes the **current site UI only**: visual language, tokens, layou
 
 Gemini-like layered dark surfaces. The page is full-bleed and borderless between major zones. Separation comes from **tone**, not lines: the outer canvas is pure black, the navigation rail is slightly lighter, the workspace is lighter again, and panels/cards are lighter still. No gap, rounded seam, shadow, gradient, glow, or bright border between the sidebar and main content.
 
+The chat workspace follows AionUi's dark layout: a conversation rail, a centered transcript and a composer with a model picker. A lime green (`--aion`) is the single accent, used for primary actions, status dots and the active model.
+
 ## Color tokens
 
 | Token | Value | Role |
@@ -102,7 +104,7 @@ Use sentence case everywhere. No all-caps eyebrows except the tiny mono group la
 
 ### Icons
 
-All icons are **inline SVG** from `js/core/icons.js`. No icon font or network dependency. 1.6px stroke, 24×24 viewBox, rendered at 15–16px.
+All icons are **Lucide React** components rendered at 14–18px. No icon font or network dependency.
 
 ## Screens
 
@@ -120,14 +122,19 @@ No hero illustration, no card grid, no duplicate sections.
 
 ### Chat
 
-Three panes:
+Two panes, AionUi-inspired:
 
-- **Left**: Conversations label, New chat row, scrollable thread list.
-- **Center**: 56px session header, scrollable message thread, pinned composer.
-  - Assistant messages: plain text on workspace surface.
-  - User messages: `--surface-raised` with 16px radius, right aligned.
-  - Empty state: muted mono sentence centered in the thread.
-- **Right**: Session context blocks: Model, Workspace, Approvals, Thread. Paths and IDs use violet mono.
+- **Left rail (264px)**: Evelyn wordmark, lime **New chat** button, chat search, threads grouped by Today / Yesterday / Previous 7 days / Older, and a profile row with API status.
+- **Main**: 54px header with thread title, model chip and status; scrollable transcript; pinned composer.
+  - Assistant messages: avatar, name, model chip, markdown with code cards, hover actions.
+  - User messages: `--surface-raised` bubble, right aligned.
+  - Empty state: centered greeting, four suggestion cards, and the composer.
+  - Composer: auto-resizing textarea, attach/context buttons, model picker, lime send button.
+  - A warning above the composer points to Settings when the selected model has no provider key or Codex sign-in.
+
+### Settings
+
+Sub-navigation (Models, Profile, Workspace, About) beside a content panel. Models holds the default-model picker, Codex account/sign-in, provider key cards and custom LiteLLM models.
 
 ### Tasks
 
@@ -206,13 +213,12 @@ npm install lucide-react @radix-ui/react-slot class-variance-authority clsx tail
 
 ## Chat screen (current)
 
-Chat is the one screen with a different shell:
+Chat has its own full-height shell (`components/chat/ChatView.tsx`):
 
-- The left rail disappears; its **account, global navigation, search, and New chat** move into a horizontal top navbar (`TopNav.tsx`).
-- A dedicated **left history panel** (`HistoryPanel.tsx`) lists threads from the API and supports selecting or creating a thread.
-- The center uses the Ruixen Moon composer (`components/ui/ruixen-moon-chat.tsx`) when the thread has no messages: centered title, glass input with auto-resize, attach/send controls, and quick-action pills over a dark Unsplash image.
-- Once a message exists, the center switches to `ChatTranscript.tsx`: scrollable messages with a pinned composer.
-- Quick actions and the command box call the same `send` flow in `components/App.tsx`, which creates a thread if needed and runs the turn through the local API.
-- Both shells stay mounted and crossfade with a 300ms slide/fade, so the rail-to-navbar change is continuous rather than a hard remount.
-- The empty-state composer sits flush at the bottom; the moon horizon is a blurred CSS gradient behind it, not a static image. It unmounts with the empty state once a message exists.
+- **Conversation rail** (`ConversationSidebar.tsx`): wordmark, New chat, search, threads grouped by date, profile/status footer. Hidden below `md`; the header keeps New chat and Settings buttons.
+- **Transcript** (`MessageList.tsx`): assistant avatar + model chip + markdown; right-aligned user bubbles; hover actions (copy, feedback, regenerate); error bubbles; think dots while busy. Markdown and code cards live in `Markdown.tsx`.
+- **Composer** (`Composer.tsx`): auto-resizing textarea, attach/context buttons, `ModelPicker`, lime send button.
+- **Model picker** (`ModelPicker.tsx`): searchable, grouped by provider, availability dots, and a link to Settings. The same component is used in Settings → Models.
+- **Empty state**: greeting, four suggestion cards, setup warning when the selected model is unavailable, and the composer.
+- `components/App.tsx` owns threads/messages/model state and calls the local API (`lib/api.ts`). Chat is the default view; other screens use the classic sidebar shell.
 - Icons are Lucide React components; no icon font.

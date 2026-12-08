@@ -4,11 +4,11 @@ import { useState } from 'react'
 import { Paperclip, Mic } from 'lucide-react'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import type { ChatMessage } from '@/components/ChatTranscript'
+import type { ThreadMessage } from '@/lib/api'
 
 interface HomeProps {
   onRun: (text: string) => void
-  messages: ChatMessage[]
+  messages: ThreadMessage[]
   onOpenChat: () => void
 }
 

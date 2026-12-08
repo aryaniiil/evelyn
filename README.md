@@ -1,6 +1,6 @@
 # Evelyn
 
-Evelyn is an autonomous agent runtime built on the **OpenAI Codex Python SDK** with a **Tauri** desktop UI. DeepSeek Harness is no longer used.
+Evelyn is a personal autonomous agent with a **Next.js + Tauri desktop UI** and a **Python backend**. Codex models run through the **OpenAI Codex Python SDK** (with workspace tools); every other model runs through **LiteLLM**, so one interface covers OpenAI, Anthropic, Gemini, DeepSeek, Groq, Mistral, OpenRouter, xAI, Ollama, LM Studio and custom OpenAI-compatible endpoints.
 
 ## Run
 
@@ -9,13 +9,19 @@ python -m pip install -e evelyn
 npm run dev          # local API on http://127.0.0.1:8787
 npm run tauri:dev    # Tauri window (needs Rust + WebView2)
 python -m evelyn.cli "Say hello"   # headless one-shot turn
+python -m evelyn.cli --list-models
 ```
 
-Authentication is reused from an existing Codex login, or set `CODEX_API_KEY`. Copy `.env.example` to `.env` for workspace/port settings; never commit credentials.
+## Models and sign-in
+
+- Open **Settings → Models** in the app to pick a default model, connect providers, or add a custom LiteLLM model.
+- **Codex** uses an existing Codex/ChatGPT login, the in-app *Sign in with ChatGPT* device flow, or `CODEX_API_KEY`.
+- Other providers use their API key from Settings or the environment (`.env`). Copy `.env.example` to `.env` and fill in only what you use; never commit it.
+- Settings and conversation history are stored in `~/.evelyn/` (`settings.json`, `threads.json`). Override with `EVELYN_CONFIG_DIR`.
 
 ## Layout
 
-- `evelyn/` — Python agent wrapper and FastAPI server.
-- `ui/frontend/` — web view rendered inside Tauri.
+- `evelyn/` — Python agent runtime (`agent.py`, `models.py`, `settings.py`), FastAPI server and CLI.
+- `ui/frontend/` — Next.js 15 UI (AionUi-inspired dark chat workspace, model picker, Settings).
 - `ui/src-tauri/` — Tauri shell.
 - `brand/` — Evelyn logo artwork.

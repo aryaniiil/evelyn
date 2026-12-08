@@ -3,17 +3,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   House, MessageSquareText, ListTodo, FolderGit2, Monitor, FileText,
-  Brain, Workflow, FlaskConical, Settings, Code2, Rocket, Layers,
-  Palette, CircleUserRound, FileUp, Image as ImageIcon,
+  Brain, Workflow, FlaskConical, Settings,
 } from 'lucide-react'
 import Sidebar, { type NavItem } from '@/components/Sidebar'
-import TopNav from '@/components/TopNav'
-import HistoryPanel from '@/components/HistoryPanel'
-import ChatTranscript, { type ChatMessage } from '@/components/ChatTranscript'
+import ChatView from '@/components/chat/ChatView'
 import Home from '@/screens/Home'
+import SettingsScreen from '@/screens/Settings'
 import PlaceholderScreen from '@/screens/PlaceholderScreen'
-import RuixenMoonChat, { type QuickActionItem } from '@/components/ui/ruixen-moon-chat'
-import { createThread, listThreads, runTurn, type Thread } from '@/lib/api'
+import {
+  createThread, deleteThread as deleteThreadRequest, getSettings, getThread,
+  health, listModels, listThreads, runTurn, updateThread, type ModelInfo,
+  type Settings as SettingsBody, type ThreadMessage, type ThreadSummary,
+} from '@/lib/api'
 
 const NAV: NavItem[] = [
   { id: 'home', label: 'Home', icon: <House className="h-[18px] w-[18px]" /> },
@@ -86,80 +87,143 @@ const PLACEHOLDERS: Record<string, { title: string; subtitle: string; rows: { ti
       { title: 'Document analysis', meta: 'Extract facts from documents', status: 'Planned' },
     ],
   },
-  profile: {
-    title: 'Profile & settings', subtitle: 'Your preferences',
-    rows: [
-      { title: 'Account', meta: 'Stored locally in this browser', status: 'Local' },
-      { title: 'Workspace', meta: 'E:\\Evelyn', status: 'Active' },
-    ],
-  },
 }
 
-const QUICK_ACTIONS: QuickActionItem[] = [
-  { label: 'Generate Code', icon: <Code2 className="h-4 w-4" /> },
-  { label: 'Launch App', icon: <Rocket className="h-4 w-4" /> },
-  { label: 'UI Components', icon: <Layers className="h-4 w-4" /> },
-  { label: 'Theme Ideas', icon: <Palette className="h-4 w-4" /> },
-  { label: 'User Dashboard', icon: <CircleUserRound className="h-4 w-4" /> },
-  { label: 'Landing Page', icon: <Monitor className="h-4 w-4" /> },
-  { label: 'Upload Docs', icon: <FileUp className="h-4 w-4" /> },
-  { label: 'Image Assets', icon: <ImageIcon className="h-4 w-4" /> },
-]
+function timeLabel(): string {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
 
 export default function App() {
-  const [view, setView] = useState('home')
-  const [threadId, setThreadId] = useState<string | null>(null)
-  const [threads, setThreads] = useState<Thread[]>([])
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [view, setView] = useState('chat')
+  const [models, setModels] = useState<ModelInfo[]>([])
+  const [settings, setSettings] = useState<SettingsBody | null>(null)
+  const [currentModel, setCurrentModel] = useState('')
+  const [threads, setThreads] = useState<ThreadSummary[]>([])
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<ThreadMessage[]>([])
   const [busy, setBusy] = useState(false)
-  const [query, setQuery] = useState('')
+  const [online, setOnline] = useState(true)
   const [profileName, setProfileName] = useState('Clara Vance')
+  const [query, setQuery] = useState('')
 
-  const refreshThreads = useCallback(() => {
-    listThreads().then((body) => setThreads(body.threads ?? [])).catch(() => {})
+  const refreshThreads = useCallback(async () => {
+    try {
+      const body = await listThreads()
+      setThreads(body.threads ?? [])
+      setOnline(true)
+    } catch {
+      setOnline(false)
+    }
   }, [])
 
-  useEffect(() => {
-    refreshThreads()
-    const saved = localStorage.getItem('evelyn.name')
-    if (saved) setProfileName(saved)
-  }, [refreshThreads])
-
-  const newChat = useCallback(async () => {
+  const refresh = useCallback(async () => {
     try {
-      const { thread_id } = await createThread()
-      setThreadId(thread_id)
-      setMessages([])
-      refreshThreads()
+      const [listing, settingsBody, threadsBody] = await Promise.all([listModels(), getSettings(), listThreads()])
+      setModels(listing.models)
+      setSettings(settingsBody)
+      setThreads(threadsBody.threads ?? [])
+      setProfileName(settingsBody.profile_name ?? 'Clara Vance')
+      setCurrentModel((current) => current || listing.default_model || listing.models[0]?.id || '')
+      setOnline(true)
     } catch {
-      setMessages([{ role: 'assistant', text: 'Could not create a thread. Is the local API running?' }])
+      setOnline(false)
     }
-  }, [refreshThreads])
+  }, [])
+
+  useEffect(() => { void refresh() }, [refresh])
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      health().then(() => setOnline(true)).catch(() => setOnline(false))
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const activeThread = threads.find((thread) => thread.id === activeThreadId) ?? null
+
+  const newChat = useCallback(() => {
+    setActiveThreadId(null)
+    setMessages([])
+    setView('chat')
+  }, [])
+
+  const selectThread = useCallback(async (id: string) => {
+    setActiveThreadId(id)
+    setView('chat')
+    try {
+      const detail = await getThread(id)
+      setMessages(detail.messages ?? [])
+      if (detail.model) setCurrentModel(detail.model)
+    } catch {
+      setMessages([])
+    }
+  }, [])
+
+  const removeThread = useCallback(async (id: string) => {
+    if (!window.confirm('Delete this conversation?')) return
+    try {
+      await deleteThreadRequest(id)
+      setThreads((current) => current.filter((thread) => thread.id !== id))
+      if (activeThreadId === id) {
+        setActiveThreadId(null)
+        setMessages([])
+      }
+    } catch {
+      setOnline(false)
+    }
+  }, [activeThreadId])
 
   const send = useCallback(async (text: string) => {
-    if (busy) return
+    const prompt = text.trim()
+    if (!prompt || busy) return
+    const model = currentModel
+    const modelName = models.find((item) => item.id === model)?.name ?? model
     setBusy(true)
-    setMessages((current) => [...current, { role: 'user', text }])
+    setMessages((current) => [...current, { role: 'user', text: prompt, time: timeLabel(), model: modelName }])
     try {
-      let id = threadId
+      let id = activeThreadId
       if (!id) {
-        id = (await createThread()).thread_id
-        setThreadId(id)
-        refreshThreads()
+        const thread = await createThread(model)
+        id = thread.id
+        setActiveThreadId(id)
+        setThreads((current) => [thread, ...current])
       }
-      const result = await runTurn(id, text)
-      setMessages((current) => [...current, { role: 'assistant', text: result.final_response ?? '(no final response)' }])
+      const result = await runTurn(id, prompt, model)
+      const failed = !result.final_response && Boolean(result.error)
+      setMessages((current) => [
+        ...current,
+        {
+          role: 'assistant',
+          text: result.final_response || (result.error ? `Error: ${result.error}` : '(no response)'),
+          time: timeLabel(),
+          model: result.model_name,
+          error: failed,
+        },
+      ])
     } catch (error) {
-      setMessages((current) => [...current, { role: 'assistant', text: String(error) }])
+      setMessages((current) => [
+        ...current,
+        {
+          role: 'assistant',
+          text: String(error instanceof Error ? error.message : error),
+          time: timeLabel(),
+          error: true,
+        },
+      ])
     } finally {
       setBusy(false)
+      void refreshThreads()
     }
-  }, [busy, threadId, refreshThreads])
+  }, [busy, currentModel, models, activeThreadId, refreshThreads])
 
-  const quickActions = QUICK_ACTIONS.map((action) => ({
-    ...action,
-    onClick: () => send(`Help me with ${action.label.toLowerCase()}.`),
-  }))
+  const changeModel = useCallback((id: string) => {
+    setCurrentModel(id)
+    if (activeThreadId) {
+      updateThread(activeThreadId, { model: id }).then(refreshThreads).catch(() => {})
+    }
+  }, [activeThreadId, refreshThreads])
+
+  const changeProfileName = useCallback((name: string) => setProfileName(name), [])
 
   const shellProps = {
     items: NAV,
@@ -172,63 +236,56 @@ export default function App() {
     onQuery: setQuery,
   }
 
-  const isChat = view === 'chat'
+  if (view === 'chat') {
+    return (
+      <ChatView
+        threads={threads}
+        activeThread={activeThread}
+        messages={messages}
+        models={models}
+        model={currentModel}
+        onModelChange={changeModel}
+        onSend={send}
+        busy={busy}
+        onNew={newChat}
+        onSelect={selectThread}
+        onDelete={removeThread}
+        onNavigate={setView}
+        onManageModels={() => setView('profile')}
+        profileName={profileName}
+        online={online}
+      />
+    )
+  }
+
   const placeholder = PLACEHOLDERS[view]
 
-  const normalShell = (
+  return (
     <div className="flex h-full bg-[#000000]">
       <Sidebar {...shellProps} groups={GROUPS} />
       <main className="flex min-w-0 flex-1 flex-col bg-[#121214]">
         <header className="flex h-14 shrink-0 items-center justify-between px-6 text-[13px]">
           <span className="text-[#a1a4a5]">{NAV.find((item) => item.id === view)?.label}</span>
-          <span className="font-mono text-[11px] text-[#6e727a]">Codex SDK · Local</span>
+          <span className="font-mono text-[11px] text-[#6e727a]">Codex SDK · LiteLLM · Local</span>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {view === 'home' ? (
             <Home onRun={send} messages={messages} onOpenChat={() => setView('chat')} />
+          ) : view === 'profile' ? (
+            <SettingsScreen
+              settings={settings}
+              models={models}
+              currentModel={currentModel}
+              profileName={profileName}
+              onDefaultModelChange={setCurrentModel}
+              onProfileName={changeProfileName}
+              onRefresh={refresh}
+            />
           ) : placeholder ? (
             <PlaceholderScreen title={placeholder.title} subtitle={placeholder.subtitle} rows={placeholder.rows} />
           ) : null}
         </div>
       </main>
-    </div>
-  )
-
-  const chatShell = (
-    <div className="flex h-full flex-col bg-[#121214]">
-      <TopNav {...shellProps} />
-      <div className="flex min-h-0 flex-1">
-        <HistoryPanel
-          threads={threads}
-          activeId={threadId}
-          onSelect={(id) => { setThreadId(id); setMessages([]) }}
-          onNew={newChat}
-        />
-        <main className="min-w-0 flex-1">
-          {messages.length === 0 ? (
-            <RuixenMoonChat onSend={send} busy={busy} quickActions={quickActions} />
-          ) : (
-            <ChatTranscript messages={messages} busy={busy} onSend={send} />
-          )}
-        </main>
-      </div>
-    </div>
-  )
-
-  return (
-    <div className="relative h-full overflow-hidden bg-[#000000]">
-      <div
-        aria-hidden={isChat}
-        className={`absolute inset-0 transition-all duration-300 ease-out ${isChat ? 'pointer-events-none -translate-x-3 opacity-0' : 'translate-x-0 opacity-100'}`}
-      >
-        {normalShell}
-      </div>
-      <div
-        aria-hidden={!isChat}
-        className={`absolute inset-0 transition-all duration-300 ease-out ${isChat ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-3 opacity-0'}`}
-      >
-        {chatShell}
-      </div>
     </div>
   )
 }
