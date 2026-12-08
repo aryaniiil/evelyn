@@ -6,7 +6,7 @@ Append new entries at the top with date, commit, and a one-line outcome. Keep th
 
 ## Latest
 
-- 2026-12-09 · pending · Fixed Gemini 404: LiteLLM now resolves official provider endpoints itself (we only pass an explicit custom base URL); refreshed Gemini model list, default set to `gemini/gemini-3.5-flash-lite` with a verified live turn. Chat header uses the long-form wordmark, chat avatars use `ui/src-tauri/icons/icon.png`, delete uses a proper red-confirm dialog, and `AGENTS.md` forbids `window.confirm`/console-only feedback.
+- 2026-12-09 · `387d40f6` · Fixed Gemini 404: LiteLLM now resolves official provider endpoints itself (we only pass an explicit custom base URL); refreshed Gemini model list, default set to `gemini/gemini-3.5-flash-lite` with a verified live turn. Chat header uses the long-form wordmark, chat avatars use `ui/src-tauri/icons/icon.png`, delete uses a proper red-confirm dialog, and `AGENTS.md` forbids `window.confirm`/console-only feedback.
 - 2026-12-08 · `2a350cea` · Provider logos use the absolute API URL so they render in Tauri (whose page origin is the Next dev server, not the Python API).
 - 2026-12-08 · `f66c9f9b` · Removed Codex from the provider list (16 entries: 15 + custom) and replaced the Moonshot wordmark with its proper square logo; all bundled logos are now the real provider images.
 - 2026-12-08 · `efb2c462` · Scoped providers to the user's 15-provider table (plus Codex + custom) with exact base URLs/env keys; chat rename syncs to Codex via `thread.set_name()`; sidebar groups chats by workspace; `npm run tauri` fixed to use `-c ui/src-tauri/tauri.conf.json`, with `beforeDevCommand` and permissive local CORS so the WebView can reach the API.
