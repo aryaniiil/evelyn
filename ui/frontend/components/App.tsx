@@ -12,7 +12,7 @@ import SettingsScreen from '@/screens/Settings'
 import PlaceholderScreen from '@/screens/PlaceholderScreen'
 import {
   createThread, deleteThread as deleteThreadRequest, getSettings, getThread,
-  health, listModels, listThreads, runTurn, updateSettings, updateThread,
+  listModels, listThreads, runTurn, updateSettings, updateThread,
   type ModelInfo, type Settings as SettingsBody, type ThreadMessage, type ThreadSummary,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -103,7 +103,6 @@ export default function App() {
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ThreadMessage[]>([])
   const [busy, setBusy] = useState(false)
-  const [online, setOnline] = useState(true)
   const [profileName, setProfileName] = useState('Clara Vance')
   const [query, setQuery] = useState('')
   const [workspace, setWorkspace] = useState('')
@@ -112,9 +111,8 @@ export default function App() {
     try {
       const body = await listThreads()
       setThreads(body.threads ?? [])
-      setOnline(true)
     } catch {
-      setOnline(false)
+      // The local API may be starting; retry on the next refresh.
     }
   }, [])
 
@@ -127,20 +125,12 @@ export default function App() {
       setProfileName(settingsBody.profile_name ?? 'Clara Vance')
       setWorkspace((current) => current || settingsBody.workspace || '')
       setCurrentModel((current) => current || listing.default_model || listing.models[0]?.id || '')
-      setOnline(true)
     } catch {
-      setOnline(false)
+      // Leave the last known state; the user can retry from the UI.
     }
   }, [])
 
   useEffect(() => { void refresh() }, [refresh])
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      health().then(() => setOnline(true)).catch(() => setOnline(false))
-    }, 15000)
-    return () => clearInterval(timer)
-  }, [])
 
   const activeThread = threads.find((thread) => thread.id === activeThreadId) ?? null
 
@@ -173,7 +163,7 @@ export default function App() {
         setMessages([])
       }
     } catch {
-      setOnline(false)
+      // Keep the thread in the list if the API call failed.
     }
   }, [activeThreadId])
 
@@ -277,7 +267,6 @@ export default function App() {
       onWorkspaceChange={changeWorkspace}
       onSetDefaultWorkspace={setDefaultWorkspace}
       profileName={profileName}
-      online={online}
     />
   )
 

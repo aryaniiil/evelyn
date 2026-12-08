@@ -11,9 +11,8 @@ interface ConversationSidebarProps {
   onSelect: (id: string) => void
   onNew: () => void
   onDelete: (id: string) => void
-  onNavigate: (id: string) => void
+  onChatSettings: () => void
   profileName: string
-  online: boolean
 }
 
 function groupLabel(timestamp: number): string {
@@ -28,7 +27,7 @@ function groupLabel(timestamp: number): string {
 }
 
 export default function ConversationSidebar({
-  threads, activeId, onSelect, onNew, onDelete, onNavigate, profileName, online,
+  threads, activeId, onSelect, onNew, onDelete, onChatSettings, profileName,
 }: ConversationSidebarProps) {
   const [query, setQuery] = useState('')
 
@@ -111,19 +110,14 @@ export default function ConversationSidebar({
 
       <div className="shrink-0 border-t border-white/[0.06] p-2.5">
         <button
-          onClick={() => onNavigate('profile')}
+          onClick={onChatSettings}
+          title="Chat settings"
           className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left hover:bg-white/[0.04]"
         >
           <span className="grid h-7 w-7 place-items-center rounded-full bg-[#2a2a2f] text-[10.5px] font-semibold text-white">
             {profileName.slice(0, 2).toUpperCase()}
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12.5px] text-[#ededf0]">{profileName}</span>
-            <span className="flex items-center gap-1.5 text-[10px] text-[#6f6f78]">
-              <span className={cn('h-1.5 w-1.5 rounded-full', online ? 'bg-white/80' : 'bg-[#5b5b63]')} />
-              {online ? 'Local API online' : 'Local API offline'}
-            </span>
-          </span>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] text-[#ededf0]">{profileName}</span>
           <Settings className="h-3.5 w-3.5 text-[#6f6f78]" />
         </button>
       </div>

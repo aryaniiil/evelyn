@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, Search, Settings2, X } from 'lucide-react'
 import type { ModelInfo } from '@/lib/api'
@@ -44,8 +44,8 @@ export default function ModelPicker({
 
   const selected = models.find((model) => model.id === value)
 
-  useEffect(() => {
-    if (!open || !buttonRef.current) return
+  const updatePlacement = useCallback(() => {
+    if (!buttonRef.current) return
     const rect = buttonRef.current.getBoundingClientRect()
     const spaceBelow = window.innerHeight - rect.bottom
     const spaceAbove = rect.top
@@ -57,7 +57,11 @@ export default function ModelPicker({
       bottom: openUp ? window.innerHeight - rect.top + 6 : undefined,
       maxHeight: Math.max(160, Math.min(370, available - 16)),
     })
-  }, [open])
+  }, [])
+
+  useEffect(() => {
+    if (open) updatePlacement()
+  }, [open, updatePlacement])
 
   useEffect(() => {
     if (!open) return
@@ -69,7 +73,13 @@ export default function ModelPicker({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false)
     }
-    const onViewportChange = () => setOpen(false)
+    // Scrolling inside the picker must not close it; only reposition it when
+    // the page itself scrolls or the window resizes.
+    const onViewportChange = (event: Event) => {
+      const target = event.target
+      if (event.type === 'scroll' && target instanceof Node && popoverRef.current?.contains(target)) return
+      updatePlacement()
+    }
     document.addEventListener('mousedown', onPointerDown)
     document.addEventListener('keydown', onKey)
     window.addEventListener('scroll', onViewportChange, true)
@@ -80,7 +90,7 @@ export default function ModelPicker({
       window.removeEventListener('scroll', onViewportChange, true)
       window.removeEventListener('resize', onViewportChange)
     }
-  }, [open])
+  }, [open, updatePlacement])
 
   const groups = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -93,7 +103,12 @@ export default function ModelPicker({
       list.push(model)
       map.set(model.provider_name, list)
     }
-    return [...map.entries()]
+    return [...map.entries()].sort(([nameA, modelsA], [nameB, modelsB]) => {
+      const configuredA = modelsA.some((model) => model.available)
+      const configuredB = modelsB.some((model) => model.available)
+      if (configuredA !== configuredB) return configuredA ? -1 : 1
+      return nameA.localeCompare(nameB)
+    })
   }, [models, query])
 
   const choose = (id: string) => {
@@ -161,14 +176,23 @@ export default function ModelPicker({
             {groups.length === 0 && (
               <p className="px-3 py-8 text-center text-[12px] text-[#73737c]">No models found.</p>
             )}
-            {groups.map(([providerName, providerModels]) => (
+            {groups.map(([providerName, providerModels]) => {
+              const configured = providerModels.some((model) => model.available)
+              return (
               <div key={providerName} className="mb-1">
                 <div className="flex items-center gap-2 px-2 pb-1 pt-2">
-                  <span className="grid h-4 w-4 place-items-center rounded bg-white/[0.08] font-mono text-[8px] font-semibold text-[#d4d4d8]">
+                  <span className={cn(
+                    'grid h-4 w-4 place-items-center rounded font-mono text-[8px] font-semibold',
+                    configured ? 'bg-white/15 text-white' : 'bg-white/[0.08] text-[#d4d4d8]',
+                  )}>
                     {initials(providerName)}
                   </span>
-                  <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-[#8b8b94]">
+                  <span className={cn(
+                    'font-mono text-[9.5px] uppercase tracking-[0.12em]',
+                    configured ? 'text-white' : 'text-[#8b8b94]',
+                  )}>
                     {providerName}
+                    {configured && <span className="ml-1.5 normal-case tracking-normal text-[#8b8b94]">configured</span>}
                   </span>
                   <span className="ml-auto font-mono text-[9.5px] text-[#5e5e67]">{providerModels.length}</span>
                 </div>
@@ -187,7 +211,7 @@ export default function ModelPicker({
                       model.available ? 'bg-white/80' : 'bg-[#5b5b63]',
                     )} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12.5px] text-[#ececf0]">{model.name}</span>
+                      <span className={cn('block truncate text-[12.5px]', configured ? 'text-white' : 'text-[#ececf0]')}>{model.name}</span>
                       <span className="block truncate text-[10.5px] text-[#73737c]">
                         {model.available
                           ? (model.description || model.id)
@@ -198,7 +222,8 @@ export default function ModelPicker({
                   </button>
                 ))}
               </div>
-            ))}
+              )
+            })}
           </div>
 
           {onManage && (

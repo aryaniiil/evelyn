@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertTriangle, FolderOpen, Menu, Plus, Settings2 } from 'lucide-react'
+import { AlertTriangle, FolderOpen, Menu, Plus } from 'lucide-react'
 import type { ModelInfo, Settings, ThreadMessage, ThreadSummary } from '@/lib/api'
 import type { NavItem } from '@/components/Sidebar'
 import ConversationSidebar from '@/components/chat/ConversationSidebar'
@@ -33,7 +33,6 @@ interface ChatViewProps {
   onWorkspaceChange: (path: string) => void
   onSetDefaultWorkspace: (path: string) => void
   profileName: string
-  online: boolean
 }
 
 function folderName(path: string | null | undefined): string {
@@ -44,7 +43,7 @@ function folderName(path: string | null | undefined): string {
 export default function ChatView({
   threads, activeThread, messages, models, model, onModelChange, onSend, busy,
   onNew, onSelect, onDelete, onNavigate, settings, onRefresh, navItems, navGroups,
-  workspace, onWorkspaceChange, onSetDefaultWorkspace, profileName, online,
+  workspace, onWorkspaceChange, onSetDefaultWorkspace, profileName,
 }: ChatViewProps) {
   const [navOpen, setNavOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -72,9 +71,8 @@ export default function ChatView({
           onSelect={onSelect}
           onNew={onNew}
           onDelete={onDelete}
-          onNavigate={onNavigate}
+          onChatSettings={openChatSettings}
           profileName={profileName}
-          online={online}
         />
       </div>
 
@@ -93,20 +91,20 @@ export default function ChatView({
             {activeThread?.title ?? 'New chat'}
           </span>
 
-          <nav className="ml-2 hidden min-w-0 items-center gap-0.5 overflow-x-auto lg:flex">
+          <nav className="ml-auto hidden max-w-[58%] min-w-0 items-center gap-0.5 overflow-x-auto md:flex">
             {navItems.map((item, index) => (
               <button
                 key={item.id}
                 onClick={() => onNavigate(item.id)}
                 title={item.label}
-                aria-label={item.label}
                 className={cn(
-                  'nav-shift-in grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors',
-                  item.id === 'chat' ? 'bg-white/[0.1] text-white' : 'text-[#8b8b94] hover:bg-white/[0.06] hover:text-white',
+                  'nav-shift-in flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11.5px] transition-colors',
+                  item.id === 'chat' ? 'bg-white/[0.1] text-white' : 'text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white',
                 )}
                 style={{ animationDelay: `${index * 25}ms` }}
               >
                 {item.icon}
+                <span className="whitespace-nowrap">{item.label}</span>
               </button>
             ))}
           </nav>
@@ -120,12 +118,9 @@ export default function ChatView({
             <span className="truncate">{folderName(workspace)}</span>
           </button>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button onClick={onNew} title="New chat" className="grid h-8 w-8 place-items-center rounded-lg text-[#9a9aa3] hover:bg-white/[0.06] hover:text-white md:hidden">
               <Plus className="h-4 w-4" />
-            </button>
-            <button onClick={openChatSettings} title="Chat settings" className="grid h-8 w-8 place-items-center rounded-lg text-[#9a9aa3] hover:bg-white/[0.06] hover:text-white">
-              <Settings2 className="h-4 w-4" />
             </button>
           </div>
         </header>
