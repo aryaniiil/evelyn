@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { parseToolMarkup } from '@/lib/model-output'
 import { AlertCircle, Check, Copy, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react'
 import type { ThreadMessage } from '@/lib/api'
 import Markdown from '@/components/chat/Markdown'
@@ -56,8 +57,21 @@ export default function MessageList({ messages, busy, onRegenerate }: MessageLis
 
   return (
     <div className="mx-auto flex w-full max-w-[820px] flex-col gap-6 px-4 py-6 sm:px-6">
-      {messages.map((message, index) => (
-        <div key={index} className="group chat-enter">
+      {messages.map((message, index) => {
+        const parsed = message.role === 'assistant'
+          ? parseToolMarkup(message.text)
+          : { text: message.text, activities: [] as { kind: string; text: string }[] }
+        const shownActivities = [
+          ...(message.activities ?? []),
+          ...parsed.activities.map((activity, activityIndex) => ({
+            kind: activity.kind,
+            text: activity.text,
+            status: 'model',
+            id: `model-${activityIndex}`,
+          })),
+        ]
+        return (
+        <div key={message.id ?? index} className="group chat-enter">
           {message.role === 'user' ? (
             <div className="flex flex-col items-end gap-1">
               <div className="max-w-[80%] rounded-2xl rounded-br-md bg-[#26262b] px-4 py-2.5 text-[14px] text-[#ededf0]">
@@ -88,9 +102,9 @@ export default function MessageList({ messages, busy, onRegenerate }: MessageLis
                   </details>
                 )}
 
-                {!!message.activities?.length && (
+                {shownActivities.length > 0 && (
                   <div className="mb-2 space-y-1">
-                    {message.activities.map((activity, activityIndex) => (
+                    {shownActivities.map((activity, activityIndex) => (
                       <div
                         key={`${activity.id ?? activityIndex}-${activityIndex}`}
                         className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5"
@@ -110,17 +124,18 @@ export default function MessageList({ messages, busy, onRegenerate }: MessageLis
                 {message.error ? (
                   <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-[13px] text-[#d4d4d8]">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <div className="min-w-0 whitespace-pre-wrap break-words">{message.text}</div>
+                    <div className="min-w-0 whitespace-pre-wrap break-words">{parsed.text || message.text}</div>
                   </div>
                 ) : (
-                  <Markdown text={message.text} />
+                  <Markdown text={parsed.text} />
                 )}
                 {actions(message, index)}
               </div>
             </div>
           )}
         </div>
-      ))}
+        )
+      })}
 
       {busy && (
         <div className="flex gap-3 chat-enter">
