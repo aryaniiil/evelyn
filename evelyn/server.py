@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .agent import AgentError, EvelynAgent
@@ -328,6 +329,25 @@ async def run_turn(thread_id: str, body: TurnRequest, request: Request) -> dict[
         return await get_agent(request).run(thread_id, body.prompt, body.model, body.workspace)
     except Exception as exc:
         raise _http_error(exc) from exc
+
+
+@app.post("/api/threads/{thread_id}/run/stream")
+async def run_turn_stream(thread_id: str, body: TurnRequest, request: Request) -> StreamingResponse:
+    agent = get_agent(request)
+
+    async def events() -> AsyncIterator[str]:
+        try:
+            async for event in agent.stream_run(thread_id, body.prompt, body.model, body.workspace):
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        except Exception as exc:
+            payload = {"type": "error", "message": str(exc)}
+            yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 if FRONTEND.is_dir():

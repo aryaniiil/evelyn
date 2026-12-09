@@ -13,7 +13,7 @@ import PlaceholderScreen from '@/screens/PlaceholderScreen'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import {
   createThread, deleteThread as deleteThreadRequest, getSettings, getThread,
-  listModels, listThreads, runTurn, updateSettings, updateThread,
+  listModels, listThreads, runTurnStream, updateSettings, updateThread,
   type ModelInfo, type Settings as SettingsBody, type ThreadMessage, type ThreadSummary,
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -187,8 +187,29 @@ export default function App() {
     if (!prompt || busy) return
     const model = currentModel
     const modelName = models.find((item) => item.id === model)?.name ?? model
+    const replyId = `reply-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     setBusy(true)
-    setMessages((current) => [...current, { role: 'user', text: prompt, time: timeLabel(), model: modelName }])
+    setMessages((current) => [
+      ...current,
+      { id: `user-${replyId}`, role: 'user', text: prompt, time: timeLabel(), model: modelName },
+      {
+        id: replyId,
+        role: 'assistant',
+        text: '',
+        thinking: '',
+        activities: [],
+        streaming: true,
+        time: timeLabel(),
+        model: modelName,
+      },
+    ])
+
+    const updateReply = (change: (message: ThreadMessage) => ThreadMessage) => {
+      setMessages((current) => current.map((message) => (
+        message.id === replyId ? change(message) : message
+      )))
+    }
+
     try {
       let id = activeThreadId
       if (!id) {
@@ -197,28 +218,53 @@ export default function App() {
         setActiveThreadId(id)
         setThreads((current) => [thread, ...current])
       }
-      const result = await runTurn(id, prompt, model, workspace)
-      const failed = !result.final_response && Boolean(result.error)
-      setMessages((current) => [
-        ...current,
-        {
-          role: 'assistant',
-          text: result.final_response || (result.error ? `Error: ${result.error}` : '(no response)'),
-          time: timeLabel(),
-          model: result.model_name,
-          error: failed,
-        },
-      ])
+      await runTurnStream(id, prompt, model, workspace, (event) => {
+        if (event.type === 'meta') {
+          if (event.title) {
+            const threadId = id
+            setThreads((current) => current.map((thread) => (
+              thread.id === threadId ? { ...thread, title: event.title ?? thread.title } : thread
+            )))
+          }
+          if (event.model_name) updateReply((message) => ({ ...message, model: event.model_name }))
+        } else if (event.type === 'token') {
+          updateReply((message) => ({ ...message, text: message.text + (event.text ?? '') }))
+        } else if (event.type === 'thinking') {
+          updateReply((message) => ({ ...message, thinking: (message.thinking ?? '') + (event.text ?? '') }))
+        } else if (event.type === 'activity') {
+          updateReply((message) => ({
+            ...message,
+            activities: [
+              ...(message.activities ?? []),
+              {
+                kind: event.kind ?? 'tool',
+                text: event.text ?? '',
+                status: event.status ?? '',
+                id: event.id,
+              },
+            ],
+          }))
+        } else if (event.type === 'error') {
+          updateReply((message) => ({
+            ...message, text: message.text || event.message || 'Request failed',
+            error: true, streaming: false,
+          }))
+        } else if (event.type === 'done') {
+          updateReply((message) => ({
+            ...message,
+            text: event.final_response || message.text || '(no response)',
+            error: Boolean(event.error && !event.final_response),
+            streaming: false,
+          }))
+        }
+      })
     } catch (error) {
-      setMessages((current) => [
-        ...current,
-        {
-          role: 'assistant',
-          text: String(error instanceof Error ? error.message : error),
-          time: timeLabel(),
-          error: true,
-        },
-      ])
+      updateReply((message) => ({
+        ...message,
+        text: message.text || String(error instanceof Error ? error.message : error),
+        error: true,
+        streaming: false,
+      }))
     } finally {
       setBusy(false)
       void refreshThreads()

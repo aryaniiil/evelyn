@@ -6,6 +6,7 @@ Append new entries at the top with date, commit, and a one-line outcome. Keep th
 
 ## Latest
 
+- 2026-12-10 · pending · Added live streaming: SSE endpoint emits meta (with generated thread title), token deltas, thinking deltas, tool/file activity and done/error; UI renders tokens incrementally with a collapsible Thinking block and activity cards. Verified a live streamed Gemini turn and thread auto-naming.
 - 2026-12-09 · `ae3a39f9` · Custom OpenAI-compatible endpoints now prefix bare model ids with `openai/` for LiteLLM and honour any base URL; fetched custom models are saved as real custom models and become selectable. Verified end-to-end against a local mock `/v1` server (`minimax-m3.1-flash:free` → `OK`).
 - 2026-12-09 · `387d40f6` · Fixed Gemini 404: LiteLLM now resolves official provider endpoints itself (we only pass an explicit custom base URL); refreshed Gemini model list, default set to `gemini/gemini-3.5-flash-lite` with a verified live turn. Chat header uses the long-form wordmark, chat avatars use `ui/src-tauri/icons/icon.png`, delete uses a proper red-confirm dialog, and `AGENTS.md` forbids `window.confirm`/console-only feedback.
 - 2026-12-08 · `2a350cea` · Provider logos use the absolute API URL so they render in Tauri (whose page origin is the Next dev server, not the Python API).

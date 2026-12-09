@@ -74,7 +74,39 @@ export default function MessageList({ messages, busy, onRegenerate }: MessageLis
                   {message.model && (
                     <span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9.5px] text-[#8b8b94]">{message.model}</span>
                   )}
+                  {message.streaming && !message.text && <ThinkDots />}
                 </div>
+
+                {message.thinking && (
+                  <details className="mb-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+                    <summary className="cursor-pointer text-[11px] text-[#8b8b94]">
+                      Thinking{message.streaming ? '…' : ''}
+                    </summary>
+                    <p className="mt-2 whitespace-pre-wrap break-words font-mono text-[10.5px] leading-relaxed text-[#73737c]">
+                      {message.thinking}
+                    </p>
+                  </details>
+                )}
+
+                {!!message.activities?.length && (
+                  <div className="mb-2 space-y-1">
+                    {message.activities.map((activity, activityIndex) => (
+                      <div
+                        key={`${activity.id ?? activityIndex}-${activityIndex}`}
+                        className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5"
+                      >
+                        <span className="shrink-0 font-mono text-[9px] uppercase tracking-wide text-[#6f6f78]">
+                          {activity.kind}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-[#a1a1aa]">
+                          {activity.text}
+                        </span>
+                        <span className="shrink-0 font-mono text-[9px] text-[#5e5e67]">{activity.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {message.error ? (
                   <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-[13px] text-[#d4d4d8]">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />

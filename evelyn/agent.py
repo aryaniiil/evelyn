@@ -17,9 +17,28 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, AsyncIterator
 
 from openai_codex import AsyncCodex, Sandbox
+from openai_codex.generated.v2_all import (
+    AgentMessageDeltaNotification,
+    AgentMessageThreadItem,
+    CommandExecutionOutputDeltaNotification,
+    CommandExecutionThreadItem,
+    FileChangeOutputDeltaNotification,
+    FileChangePatchUpdatedNotification,
+    FileChangeThreadItem,
+    ItemCompletedNotification,
+    ItemStartedNotification,
+    McpToolCallProgressNotification,
+    McpToolCallThreadItem,
+    PlanThreadItem,
+    ReasoningSummaryTextDeltaNotification,
+    ReasoningTextDeltaNotification,
+    ReasoningThreadItem,
+    ThreadTokenUsageUpdatedNotification,
+    TurnCompletedNotification,
+)
 
 from .models import (
     CODEX,
@@ -510,6 +529,258 @@ class EvelynAgent:
             "model_name": resolved.name,
             "workspace": record.workspace,
         }
+
+    # ------------------------------------------------------------- Streaming
+    async def stream_run(
+        self,
+        thread_id: str,
+        prompt: str,
+        model: str | None = None,
+        workspace: str | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Yield live events for a turn, then persist the completed message."""
+        record = self.get_thread(thread_id)
+        if model:
+            record.model = model
+        if workspace:
+            record.workspace = self.resolve_workspace(workspace)
+        if not record.workspace:
+            record.workspace = self.resolve_workspace()
+        resolved = resolve_model(record.model, self.settings)
+        record.engine = resolved.engine
+        if record.title in ("", "New conversation"):
+            record.title = prompt.strip().splitlines()[0][:60] or "New conversation"
+        record.messages.append(
+            {"role": "user", "text": prompt, "time": _now_iso(), "model": resolved.name}
+        )
+        record.updated_at = time.time()
+        self._save_threads()
+        yield {
+            "type": "meta",
+            "thread_id": thread_id,
+            "title": record.title,
+            "model": resolved.id,
+            "model_name": resolved.name,
+        }
+
+        full_text = ""
+        thinking = ""
+        activities: list[dict[str, Any]] = []
+        final: dict[str, Any] = {
+            "status": "completed", "final_response": "", "error": None, "usage": None,
+        }
+        done_received = False
+        try:
+            if resolved.engine == "codex":
+                source = self._stream_codex(record, resolved, prompt)
+            else:
+                source = self._stream_litellm(record, resolved, prompt)
+            async for event in source:
+                if event["type"] == "token":
+                    full_text += event.get("text") or ""
+                elif event["type"] == "thinking":
+                    thinking += event.get("text") or ""
+                elif event["type"] == "activity":
+                    activities.append(event)
+                elif event["type"] == "done":
+                    final = event
+                    done_received = True
+                yield event
+        except AgentError as exc:
+            final = {"status": "error", "final_response": "", "error": str(exc), "usage": None}
+            yield {"type": "error", "message": str(exc)}
+        except Exception as exc:
+            final = {
+                "status": "error",
+                "final_response": "",
+                "error": f"{resolved.provider_name} request failed: {exc}",
+                "usage": None,
+            }
+            yield {"type": "error", "message": final["error"]}
+
+        text = final.get("final_response") or full_text
+        error = final.get("error")
+        record.messages.append({
+            "role": "assistant",
+            "text": text or (f"Error: {error}" if error else "(no response)"),
+            "time": _now_iso(),
+            "model": resolved.name,
+            "error": bool(error and not text),
+            "thinking": thinking,
+            "activities": activities,
+        })
+        record.updated_at = time.time()
+        self._save_threads()
+        if not done_received:
+            yield {"type": "done", **final}
+
+    @staticmethod
+    def _activity_text(item: Any) -> dict[str, Any]:
+        kind = str(getattr(item, "type", "tool") or "tool")
+        text = ""
+        if isinstance(item, CommandExecutionThreadItem):
+            text = str(getattr(item, "command", "") or "")
+        elif isinstance(item, FileChangeThreadItem):
+            changes = getattr(item, "changes", None) or []
+            text = f"{len(changes)} file change(s)"
+        elif isinstance(item, McpToolCallThreadItem):
+            text = f"{getattr(item, 'server', '')}.{getattr(item, 'tool', '')}".strip(".")
+        elif isinstance(item, PlanThreadItem):
+            text = str(getattr(item, "text", "") or "")
+        return {
+            "type": "activity",
+            "kind": kind,
+            "text": text or kind,
+            "status": str(getattr(item, "status", "") or ""),
+            "id": str(getattr(item, "id", "") or ""),
+        }
+
+    async def _stream_codex(
+        self, record: ThreadRecord, resolved: ResolvedModel, prompt: str
+    ) -> AsyncIterator[dict[str, Any]]:
+        await self.start()
+        if not await self.codex_ready(refresh=True):
+            raise AgentError(
+                "Codex is not signed in. Sign in with ChatGPT or set CODEX_API_KEY.", 401
+            )
+        model = resolved.model or None
+        workspace = self.workspace_for(record)
+        thread = None
+        if record.remote_id:
+            try:
+                thread = await self.codex.thread_resume(record.remote_id, cwd=workspace, model=model)
+            except Exception:
+                thread = None
+        if thread is None:
+            thread = await self.codex.thread_start(
+                cwd=workspace, sandbox=Sandbox.workspace_write, model=model
+            )
+            record.remote_id = thread.id
+        if record.title and record.title != "New conversation":
+            try:
+                await thread.set_name(record.title)
+            except Exception:
+                pass
+
+        full_text = ""
+        turn = await thread.turn(prompt)
+        usage: str | None = None
+        status = "completed"
+        error: str | None = None
+        async for event in turn.stream():
+            payload = event.payload
+            if isinstance(payload, AgentMessageDeltaNotification):
+                delta = str(payload.delta or "")
+                if delta:
+                    full_text += delta
+                    yield {"type": "token", "text": delta}
+            elif isinstance(payload, (ReasoningTextDeltaNotification, ReasoningSummaryTextDeltaNotification)):
+                delta = str(getattr(payload, "delta", None) or getattr(payload, "content", None) or "")
+                if delta:
+                    yield {"type": "thinking", "text": delta}
+            elif isinstance(payload, ItemCompletedNotification):
+                item = payload.item
+                if isinstance(item, AgentMessageThreadItem) and item.text:
+                    if item.text.startswith(full_text):
+                        remainder = item.text[len(full_text):]
+                        full_text = item.text
+                        if remainder:
+                            yield {"type": "token", "text": remainder}
+                    else:
+                        full_text = item.text
+                        yield {"type": "token", "text": item.text}
+                elif isinstance(item, ReasoningThreadItem):
+                    parts = getattr(item, "content", None) or getattr(item, "summary", None) or []
+                    text = "".join(
+                        str(getattr(part, "text", "") or getattr(part, "root", "") or "")
+                        for part in parts if isinstance(part, (str, dict)) or hasattr(part, "text")
+                    )
+                    if text:
+                        yield {"type": "thinking", "text": text}
+                else:
+                    yield self._activity_text(item)
+            elif isinstance(payload, ItemStartedNotification):
+                item = payload.item
+                if not isinstance(item, AgentMessageThreadItem):
+                    yield self._activity_text(item)
+            elif isinstance(payload, (
+                CommandExecutionOutputDeltaNotification,
+                FileChangeOutputDeltaNotification,
+                FileChangePatchUpdatedNotification,
+                McpToolCallProgressNotification,
+            )):
+                delta = str(getattr(payload, "delta", None) or getattr(payload, "message", None) or "")
+                if delta:
+                    yield {
+                        "type": "activity",
+                        "kind": "output",
+                        "text": delta[-300:],
+                        "status": "running",
+                    }
+            elif isinstance(payload, ThreadTokenUsageUpdatedNotification):
+                usage = str(payload.token_usage)
+            elif isinstance(payload, TurnCompletedNotification):
+                status = str(payload.turn.status)
+                error = str(payload.turn.error) if payload.turn.error else None
+        yield {
+            "type": "done",
+            "status": status,
+            "final_response": full_text,
+            "error": error,
+            "usage": usage,
+        }
+
+    async def _stream_litellm(
+        self, record: ThreadRecord, resolved: ResolvedModel, prompt: str
+    ) -> AsyncIterator[dict[str, Any]]:
+        provider = PROVIDERS.get(resolved.provider)
+        if provider and provider.requires_key and not resolved.api_key:
+            raise AgentError(f"No API key configured for {resolved.provider_name}.", 400)
+        model = resolved.model
+        if "/" not in model:
+            model = f"openai/{model}"
+        history = [
+            {"role": message["role"], "content": message.get("text") or ""}
+            for message in record.messages
+            if not message.get("error") and message.get("text")
+        ][-40:]
+        workspace = self.workspace_for(record)
+        messages = [
+            {
+                "role": "system",
+                "content": f"{SYSTEM_PROMPT}\nThe user's current workspace folder is: {workspace}",
+            },
+            *history,
+        ]
+        kwargs: dict[str, Any] = {
+            "model": model, "messages": messages, "stream": True,
+            "timeout": 180, "drop_params": True,
+        }
+        if resolved.api_key:
+            kwargs["api_key"] = resolved.api_key
+        if resolved.base_url:
+            kwargs["api_base"] = resolved.base_url
+        from litellm import acompletion
+
+        response = await acompletion(**kwargs)
+        full_text = ""
+        async for chunk in response:
+            delta = chunk.choices[0].delta if getattr(chunk, "choices", None) else None
+            if delta is None:
+                continue
+            content = getattr(delta, "content", None) or ""
+            if content:
+                full_text += content
+                yield {"type": "token", "text": content}
+            reasoning = (
+                getattr(delta, "reasoning_content", None)
+                or getattr(delta, "reasoning", None)
+                or ""
+            )
+            if reasoning:
+                yield {"type": "thinking", "text": str(reasoning)}
+        yield {"type": "done", "status": "completed", "final_response": full_text,
+               "error": None, "usage": None}
 
     async def _run_codex(self, record: ThreadRecord, resolved: ResolvedModel, prompt: str) -> dict[str, Any]:
         await self.start()
