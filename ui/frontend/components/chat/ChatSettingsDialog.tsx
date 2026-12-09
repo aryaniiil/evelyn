@@ -130,15 +130,36 @@ export default function ChatSettingsDialog({
         await saveProvider(provider.id, { api_key: apiKey || undefined, base_url: baseUrl || undefined })
       }
       const ids = fetched.filter((model) => checked.has(model.id)).map((model) => model.id)
+      let savedIds = ids
+      // Custom endpoints return bare ids; turn them into bundled custom models
+      // so they survive a refresh and can be selected in the composer.
+      if (provider.id === 'custom' || provider.id === 'openai_like') {
+        const existing = settings?.custom_models ?? []
+        savedIds = []
+        for (const id of ids) {
+          const found = existing.find((entry) => entry.model === id)
+          if (found) {
+            savedIds.push(found.id)
+          } else {
+            const created = await addCustomModel({
+              name: id,
+              model: id,
+              provider: provider.id,
+              api_base: baseUrl || undefined,
+              api_key: apiKey || undefined,
+            })
+            savedIds.push(created.id)
+          }
+        }
+      }
+      const nextDefault = savedIds[0]
       await updateSettings({
-        model_selection: { ...selection, [provider.id]: ids },
-        ...(ids.length > 0 && (!currentModel || !models.some((model) => model.id === currentModel && model.provider === provider.id))
-          ? { default_model: ids[0] }
-          : {}),
+        model_selection: { ...selection, [provider.id]: savedIds },
+        ...(nextDefault ? { default_model: nextDefault } : {}),
       })
-      if (ids[0]) onDefaultModelChange(ids[0])
+      if (nextDefault) onDefaultModelChange(nextDefault)
       await onRefresh()
-      flash(`${provider.name} saved with ${ids.length} models.`)
+      flash(`${provider.name} saved with ${savedIds.length} models.`)
       setSelectedId(null)
     } catch (error) {
       flash(String(error instanceof Error ? error.message : error))

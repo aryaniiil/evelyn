@@ -572,8 +572,13 @@ class EvelynAgent:
         workspace = self.workspace_for(record)
         system_prompt = f"{SYSTEM_PROMPT}\nThe user's current workspace folder is: {workspace}"
         messages = [{"role": "system", "content": system_prompt}, *history]
+        # OpenAI-compatible endpoints use bare model ids. LiteLLM needs a
+        # provider prefix; `openai/` is the generic OpenAI Chat adapter.
+        model = resolved.model
+        if "/" not in model:
+            model = f"openai/{model}"
         kwargs: dict[str, Any] = {
-            "model": resolved.model,
+            "model": model,
             "messages": messages,
             "timeout": 180,
             "drop_params": True,
