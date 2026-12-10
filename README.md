@@ -1,6 +1,6 @@
 # Evelyn
 
-Evelyn is a personal autonomous agent with a **Next.js + Tauri desktop UI** and a **Python backend**. Codex models run through the **OpenAI Codex Python SDK** (with workspace tools); every other model runs through **LiteLLM**, so one interface covers OpenAI, Anthropic, Gemini, DeepSeek, Groq, Mistral, OpenRouter, xAI, Ollama, LM Studio and custom OpenAI-compatible endpoints.
+Evelyn is a personal autonomous agent with a **Next.js + Tauri desktop UI** and a **Python backend**. **Every model runs through the OpenAI Codex Python SDK**: Codex models use the existing login, while other providers are registered as Codex `model_providers` with their base URL and API key. That gives all models Codex's native tools, workspace sandbox, streaming, reasoning and thread naming. LiteLLM is used only as a static model-id catalog.
 
 ## Run
 

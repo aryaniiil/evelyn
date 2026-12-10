@@ -52,6 +52,7 @@ from .models import (
     resolve_model,
 )
 from .settings import CONFIG_DIR, load_dotenv, load_settings, save_settings
+from .codex_providers import CodexProviderConfig, build_client, config_for
 
 # Use LiteLLM's bundled model cost map instead of fetching it from GitHub at
 # import time (the fetch can block for seconds when the network is slow).
@@ -159,6 +160,7 @@ class EvelynAgent:
         self.settings = load_settings()
         self._context: AsyncCodex | None = None
         self.codex: Any = None
+        self._clients: dict[str, tuple[AsyncCodex, Any]] = {}
         self.threads: dict[str, ThreadRecord] = {}
         self._save_lock = threading.Lock()
         self._codex_models_cache: tuple[float, list[dict[str, str]]] | None = None
@@ -179,11 +181,38 @@ class EvelynAgent:
             self._context = None
             raise
 
+    async def ensure_client(self, cfg: CodexProviderConfig) -> tuple[AsyncCodex, Any]:
+        """Return a started Codex client for this model provider."""
+        key = f"{cfg.provider_id}:{cfg.base_url}:{bool(cfg.api_key)}"
+        cached = self._clients.get(key)
+        if cached is not None:
+            return cached
+        context: AsyncCodex | None = None
+        try:
+            context = build_client(cfg)
+            client = await context.__aenter__()
+            result = (context, client)
+            self._clients[key] = result
+            return result
+        except Exception:
+            if context is not None:
+                try:
+                    await context.__aexit__(None, None, None)
+                except Exception:
+                    pass
+            raise
+
     async def close(self) -> None:
-        """Release the Codex client and any pending login wait."""
+        """Release all Codex clients and any pending login wait."""
         if self._login_task is not None and not self._login_task.done():
             self._login_task.cancel()
         self._login_task = None
+        for context, _client in self._clients.values():
+            try:
+                await context.__aexit__(None, None, None)
+            except Exception:
+                pass
+        self._clients.clear()
         if self._context is not None:
             await self._context.__aexit__(None, None, None)
             self._context = None
@@ -495,10 +524,7 @@ class EvelynAgent:
         record.updated_at = time.time()
 
         try:
-            if resolved.engine == "codex":
-                result = await self._run_codex(record, resolved, prompt)
-            else:
-                result = await self._run_litellm(record, resolved, prompt)
+            result = await self._run_codex(record, resolved, prompt)
         except AgentError as exc:
             self._save_threads()
             raise exc
@@ -571,10 +597,7 @@ class EvelynAgent:
         }
         done_received = False
         try:
-            if resolved.engine == "codex":
-                source = self._stream_codex(record, resolved, prompt)
-            else:
-                source = self._stream_litellm(record, resolved, prompt)
+            source = self._stream_codex(record, resolved, prompt)
             async for event in source:
                 if event["type"] == "token":
                     full_text += event.get("text") or ""
@@ -638,22 +661,36 @@ class EvelynAgent:
     async def _stream_codex(
         self, record: ThreadRecord, resolved: ResolvedModel, prompt: str
     ) -> AsyncIterator[dict[str, Any]]:
-        await self.start()
-        if not await self.codex_ready(refresh=True):
-            raise AgentError(
-                "Codex is not signed in. Sign in with ChatGPT or set CODEX_API_KEY.", 401
-            )
+        cfg = config_for(resolved, self.settings)
+        if cfg.provider_id == CODEX:
+            await self.start()
+            if not await self.codex_ready(refresh=True):
+                raise AgentError(
+                    "Codex is not signed in. Sign in with ChatGPT or set CODEX_API_KEY.", 401
+                )
+            client = self.codex
+        else:
+            provider = PROVIDERS.get(resolved.provider)
+            if provider and provider.requires_key and not cfg.api_key:
+                raise AgentError(f"No API key configured for {resolved.provider_name}.", 400)
+            _context, client = await self.ensure_client(cfg)
         model = resolved.model or None
+        model_provider = cfg.model_provider or None
         workspace = self.workspace_for(record)
         thread = None
         if record.remote_id:
             try:
-                thread = await self.codex.thread_resume(record.remote_id, cwd=workspace, model=model)
+                thread = await client.thread_resume(
+                    record.remote_id, cwd=workspace, model=model, model_provider=model_provider
+                )
             except Exception:
                 thread = None
         if thread is None:
-            thread = await self.codex.thread_start(
-                cwd=workspace, sandbox=Sandbox.workspace_write, model=model
+            thread = await client.thread_start(
+                cwd=workspace,
+                sandbox=Sandbox.workspace_write,
+                model=model,
+                model_provider=model_provider,
             )
             record.remote_id = thread.id
         if record.title and record.title != "New conversation":
@@ -730,77 +767,37 @@ class EvelynAgent:
             "usage": usage,
         }
 
-    async def _stream_litellm(
-        self, record: ThreadRecord, resolved: ResolvedModel, prompt: str
-    ) -> AsyncIterator[dict[str, Any]]:
-        provider = PROVIDERS.get(resolved.provider)
-        if provider and provider.requires_key and not resolved.api_key:
-            raise AgentError(f"No API key configured for {resolved.provider_name}.", 400)
-        model = resolved.model
-        if "/" not in model:
-            model = f"openai/{model}"
-        history = [
-            {"role": message["role"], "content": message.get("text") or ""}
-            for message in record.messages
-            if not message.get("error") and message.get("text")
-        ][-40:]
-        workspace = self.workspace_for(record)
-        messages = [
-            {
-                "role": "system",
-                "content": f"{SYSTEM_PROMPT}\nThe user's current workspace folder is: {workspace}",
-            },
-            *history,
-        ]
-        kwargs: dict[str, Any] = {
-            "model": model, "messages": messages, "stream": True,
-            "timeout": 180, "drop_params": True,
-        }
-        if resolved.api_key:
-            kwargs["api_key"] = resolved.api_key
-        if resolved.base_url:
-            kwargs["api_base"] = resolved.base_url
-        from litellm import acompletion
-
-        response = await acompletion(**kwargs)
-        full_text = ""
-        async for chunk in response:
-            delta = chunk.choices[0].delta if getattr(chunk, "choices", None) else None
-            if delta is None:
-                continue
-            content = getattr(delta, "content", None) or ""
-            if content:
-                full_text += content
-                yield {"type": "token", "text": content}
-            reasoning = (
-                getattr(delta, "reasoning_content", None)
-                or getattr(delta, "reasoning", None)
-                or ""
-            )
-            if reasoning:
-                yield {"type": "thinking", "text": str(reasoning)}
-        yield {"type": "done", "status": "completed", "final_response": full_text,
-               "error": None, "usage": None}
-
     async def _run_codex(self, record: ThreadRecord, resolved: ResolvedModel, prompt: str) -> dict[str, Any]:
-        await self.start()
-        if not await self.codex_ready(refresh=True):
-            raise AgentError(
-                "Codex is not signed in. Open Settings → Models and sign in with ChatGPT, "
-                "or paste a Codex API key.",
-                401,
-            )
+        cfg = config_for(resolved, self.settings)
+        if cfg.provider_id == CODEX:
+            await self.start()
+            if not await self.codex_ready(refresh=True):
+                raise AgentError(
+                    "Codex is not signed in. Sign in with ChatGPT or set CODEX_API_KEY.", 401
+                )
+            client = self.codex
+        else:
+            provider = PROVIDERS.get(resolved.provider)
+            if provider and provider.requires_key and not cfg.api_key:
+                raise AgentError(f"No API key configured for {resolved.provider_name}.", 400)
+            _context, client = await self.ensure_client(cfg)
         model = resolved.model or None
+        model_provider = cfg.model_provider or None
         workspace = self.workspace_for(record)
         thread = None
         if record.remote_id:
             try:
-                thread = await self.codex.thread_resume(record.remote_id, cwd=workspace, model=model)
+                thread = await client.thread_resume(
+                    record.remote_id, cwd=workspace, model=model, model_provider=model_provider
+                )
             except Exception:
                 thread = None
         if thread is None:
-            thread = await self.codex.thread_start(
-                cwd=workspace, sandbox=Sandbox.workspace_write, model=model
+            thread = await client.thread_start(
+                cwd=workspace,
+                sandbox=Sandbox.workspace_write,
+                model=model,
+                model_provider=model_provider,
             )
             record.remote_id = thread.id
         if record.title and record.title != "New conversation":
@@ -818,92 +815,6 @@ class EvelynAgent:
             "error": error,
             "usage": str(result.usage) if result.usage is not None else None,
         }
-
-    async def _run_litellm(self, record: ThreadRecord, resolved: ResolvedModel, prompt: str) -> dict[str, Any]:
-        provider = PROVIDERS.get(resolved.provider)
-        if provider and provider.requires_key and not resolved.api_key:
-            raise AgentError(
-                f"No API key configured for {resolved.provider_name}. "
-                "Add one in Settings → Models.",
-                400,
-            )
-        if not resolved.model:
-            raise AgentError("This model has no LiteLLM model id. Edit it in Settings → Models.", 400)
-
-        try:
-            from litellm import acompletion
-        except ImportError as exc:  # pragma: no cover - dependency is declared
-            raise AgentError("LiteLLM is not installed. Run `pip install litellm`.", 500) from exc
-
-        history = [
-            {"role": message["role"], "content": message.get("text") or ""}
-            for message in record.messages
-            if not message.get("error") and message.get("text")
-        ][-40:]
-        workspace = self.workspace_for(record)
-        system_prompt = f"{SYSTEM_PROMPT}\nThe user's current workspace folder is: {workspace}"
-        messages = [{"role": "system", "content": system_prompt}, *history]
-        # OpenAI-compatible endpoints use bare model ids. LiteLLM needs a
-        # provider prefix; `openai/` is the generic OpenAI Chat adapter.
-        model = resolved.model
-        if "/" not in model:
-            model = f"openai/{model}"
-        kwargs: dict[str, Any] = {
-            "model": model,
-            "messages": messages,
-            "timeout": 180,
-            "drop_params": True,
-        }
-        if resolved.api_key:
-            kwargs["api_key"] = resolved.api_key
-        if resolved.base_url:
-            kwargs["api_base"] = resolved.base_url
-
-        try:
-            response = await acompletion(**kwargs)
-        except Exception as exc:
-            raise self._friendly_model_error(exc, resolved) from exc
-
-        try:
-            content = response.choices[0].message.content or ""
-        except (AttributeError, IndexError):
-            content = ""
-        usage = getattr(response, "usage", None)
-        return {
-            "status": "completed",
-            "final_response": content,
-            "error": None,
-            "usage": str(usage) if usage is not None else None,
-        }
-
-    @staticmethod
-    def _friendly_model_error(exc: Exception, resolved: ResolvedModel) -> AgentError:
-        name = type(exc).__name__
-        text = str(exc)
-        lowered = text.lower()
-        if "authentication" in name.lower() or "401" in text or "invalid api key" in lowered:
-            return AgentError(
-                f"{resolved.provider_name} rejected the API key. Check it in Settings → Models.", 401
-            )
-        if "ratelimit" in name.lower() or "rate limit" in lowered or "429" in text:
-            return AgentError(f"{resolved.provider_name} rate limit reached. Try again shortly.", 429)
-        if "notfound" in name.lower() or "not found" in lowered or "404" in text:
-            detail = text.replace("\n", " ").strip()
-            if len(detail) > 220:
-                detail = detail[:220] + "…"
-            return AgentError(
-                f"{resolved.provider_name} rejected `{resolved.model}`: {detail}. "
-                "Pick another model in the composer or edit it in chat settings.",
-                404,
-            )
-        if "connection" in name.lower() or "connect" in lowered:
-            return AgentError(
-                f"Could not reach {resolved.provider_name}"
-                + (f" at {resolved.base_url}" if resolved.base_url else "")
-                + ". Is the server running?",
-                503,
-            )
-        return AgentError(f"{resolved.provider_name} request failed: {text}", 502)
 
     # ----------------------------------------------------------------- Settings
     def public_settings(self) -> dict[str, Any]:

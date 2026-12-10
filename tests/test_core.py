@@ -81,41 +81,24 @@ def test_thread_store_round_trip(tmp_path, monkeypatch) -> None:
     assert agent.threads == {}
 
 
-def test_litellm_turn_with_a_stubbed_completion(tmp_path, monkeypatch) -> None:
-    import evelyn.agent as agent_module
+def test_custom_provider_uses_codex_sdk_config() -> None:
+    from evelyn.codex_providers import build_client, config_for
 
-    monkeypatch.setattr(agent_module, "THREADS_FILE", tmp_path / "threads.json")
-    monkeypatch.setattr(agent_module, "CONFIG_DIR", tmp_path)
-    agent = EvelynAgent(workspace=".")
-    agent.settings = {
-        "providers": {"openai": {"api_key": "test-key"}},
-        "custom_models": [],
-        "default_model": None,
+    settings = {
+        "providers": {"custom": {"api_key": "test-key", "base_url": "http://127.0.0.1:8899/v1"}},
+        "custom_models": [{
+            "id": "custom/test", "name": "mock", "model": "minimax-m3.1-flash:free",
+            "provider": "custom",
+        }],
     }
-    thread = asyncio.run(agent.create_thread("openai/gpt-5"))
-
-    class Message:
-        content = "Hello from the model"
-
-    class Choice:
-        message = Message()
-
-    class Response:
-        choices = [Choice()]
-        usage = None
-
-    async def fake_acompletion(**kwargs):
-        assert kwargs["model"] == "openai/gpt-5"
-        assert kwargs["api_key"] == "test-key"
-        assert kwargs["messages"][-1] == {"role": "user", "content": "Hi"}
-        return Response()
-
-    import litellm
-
-    monkeypatch.setattr(litellm, "acompletion", fake_acompletion)
-    result = asyncio.run(agent.run(thread.id, "Hi"))
-    assert result["final_response"] == "Hello from the model"
-    assert agent.get_thread(thread.id).messages[-1]["role"] == "assistant"
+    resolved = resolve_model("custom/test", settings)
+    cfg = config_for(resolved, settings)
+    assert cfg.provider_id == "custom"
+    assert cfg.model_provider.startswith("evelyn_")
+    assert cfg.base_url == "http://127.0.0.1:8899/v1"
+    assert cfg.api_key == "test-key"
+    client = build_client(cfg)
+    assert client is not None
 
 
 def test_workspace_browsing_and_thread_workspace(tmp_path, monkeypatch) -> None:
@@ -144,16 +127,20 @@ def test_workspace_browsing_and_thread_workspace(tmp_path, monkeypatch) -> None:
         agent.resolve_workspace(str(tmp_path / "missing"))
 
 
-def test_litellm_turn_without_a_key_explains_the_fix(tmp_path, monkeypatch) -> None:
+def test_custom_provider_without_key_explains_the_fix(tmp_path, monkeypatch) -> None:
     import evelyn.agent as agent_module
 
     monkeypatch.setattr(agent_module, "THREADS_FILE", tmp_path / "threads.json")
     monkeypatch.setattr(agent_module, "CONFIG_DIR", tmp_path)
     agent = EvelynAgent(workspace=".")
-    agent.settings = {"providers": {}, "custom_models": [], "default_model": None}
-    thread = asyncio.run(agent.create_thread("openai/gpt-5"))
+    agent.settings = {
+        "providers": {}, "custom_models": [
+            {"id": "custom/nope", "name": "nope", "model": "nope", "provider": "custom"}
+        ], "default_model": None,
+    }
+    thread = asyncio.run(agent.create_thread("custom/nope"))
 
     with pytest.raises(AgentError) as excinfo:
         asyncio.run(agent.run(thread.id, "Hi"))
-    assert "No API key configured for OpenAI" in str(excinfo.value)
+    assert "No API key configured for Custom" in str(excinfo.value)
     assert excinfo.value.status_code == 400

@@ -27,5 +27,5 @@ Authentication reuses the existing Codex login (`codex login`, `CODEX_API_KEY`, 
 - Never put credentials or session dumps in Git. Keys belong in `~/.evelyn/settings.json` or `.env`, both of which stay untracked.
 - Keep the agent logic in Python; the Tauri frontend only renders and posts user actions.
 - Use `AsyncCodex` for server work so concurrent turns do not block.
-- Route Codex models through the Codex SDK and everything else through LiteLLM; add new providers to `evelyn/models.py` rather than branching in the UI.
+- Every model runs through the Codex SDK. Custom providers are configured with `codex_providers.py` (`model_providers.<id>` overrides + `env_key`); LiteLLM is only used as a static model catalog. Add providers to `evelyn/models.py`, not in the UI. Do not build a separate tool loop — Codex supplies tools, sandbox, streaming, thinking and thread naming.
 - Report only checks you actually ran, and state clearly when no live model turn was possible.

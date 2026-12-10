@@ -6,6 +6,7 @@ Append new entries at the top with date, commit, and a one-line outcome. Keep th
 
 ## Latest
 
+- 2026-12-10 · pending · All models now run through the Codex SDK: custom providers are registered as Codex `model_providers` with base URL + key, so tools/sandbox/streaming/thinking/naming come from Codex. Verified end-to-end against a mock Responses API (streamed token + done). Removed the hand-rolled LiteLLM tool loop.
 - 2026-12-10 · `f754013e` · Cleaned up non-OpenAI tool-call markup (MiniMax-style `<]minimax[>` / `[<invoke>]` delimiters) into readable text plus activity cards instead of raw tokens.
 - 2026-12-10 · `fa3fdb76` · Added live streaming: SSE endpoint emits meta (with generated thread title), token deltas, thinking deltas, tool/file activity and done/error; UI renders tokens incrementally with a collapsible Thinking block and activity cards. Verified a live streamed Gemini turn and thread auto-naming.
 - 2026-12-09 · `ae3a39f9` · Custom OpenAI-compatible endpoints now prefix bare model ids with `openai/` for LiteLLM and honour any base URL; fetched custom models are saved as real custom models and become selectable. Verified end-to-end against a local mock `/v1` server (`minimax-m3.1-flash:free` → `OK`).
