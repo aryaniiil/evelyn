@@ -54,11 +54,26 @@ def test_model_resolution_for_codex_and_litellm() -> None:
     assert byok.provider == "anthropic"
 
 
+def test_provider_catalog_is_minimal() -> None:
+    from evelyn.models import PROVIDERS
+
+    # Deliberately curated set only (15 + custom) — no LiteLLM bulk extension.
+    assert set(PROVIDERS) == {
+        "openai", "anthropic", "gemini", "openrouter", "deepseek", "xai",
+        "groq", "together", "fireworks_ai", "cerebras", "mistral",
+        "dashscope", "moonshot", "zai", "opencode-go", "custom",
+    }
+    assert PROVIDERS["opencode-go"].default_base_url == "https://opencode.ai/inference/go/v1"
+    resolved = resolve_model("opencode-go/kimi-k2.7-code", {"providers": {}, "custom_models": []})
+    assert resolved.provider == "opencode-go"
+    assert resolved.model == "opencode-go/kimi-k2.7-code"
+
+
 def test_default_model_has_no_codex_bias() -> None:
     settings = {"providers": {}, "custom_models": []}
     models = all_models(settings, [{"id": "gpt-6.1-sol", "name": "GPT-6.1-Sol"}], False)
-    # With Codex signed out no codex/* model is offered; local LiteLLM
-    # providers remain discoverable but never get privileged ordering.
+    # With Codex signed out no codex/* model is offered, and no provider-keyed
+    # model is exposed until a key/local provider is configured.
     assert all(model["provider"] != "codex" for model in models)
     default = default_model_id(settings, models)
     assert default is None or not default.startswith("codex/")

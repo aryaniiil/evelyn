@@ -34,7 +34,9 @@ async def lifespan(app: FastAPI):
     try:
         await agent.start()
     except Exception as exc:  # Native Codex login is optional; BYOK still works.
-        print(f"[evelyn] Codex runtime unavailable: {exc}")
+        # Gateway stderr can contain Unicode symbols that crash cp1252 consoles.
+        safe = str(exc).encode("ascii", "replace").decode("ascii")
+        print(f"[evelyn] Codex runtime unavailable: {safe}")
     app.state.agent = agent
     try:
         yield

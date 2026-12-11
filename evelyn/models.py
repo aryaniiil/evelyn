@@ -91,8 +91,9 @@ PROVIDERS: dict[str, Provider] = {
                          "https://api.moonshot.ai/v1", logo_domain="moonshot.cn"),
     "zai": Provider("zai", "Zhipu AI (Z.ai)", "litellm", ("ZAI_API_KEY",),
                     "https://api.z.ai/api/paas/v4", logo_domain="z.ai"),
-    "huggingface": Provider("huggingface", "Hugging Face Router", "litellm", ("HF_TOKEN",),
-                            "https://router.huggingface.co/v1", logo_domain="huggingface.co"),
+    "opencode-go": Provider("opencode-go", "OpenCode Go", "litellm", ("OPENCODE_API_KEY",),
+                            "https://opencode.ai/inference/go/v1", logo_domain="opencode.ai",
+                            hint="OpenCode Go subscription (GLM, DeepSeek, Kimi, Qwen, MiniMo…)."),
     "custom": Provider(
         "custom", "Custom / OpenAI-compatible", "litellm", ("CUSTOM_API_KEY",),
         hint="Any OpenAI-compatible endpoint: set its base URL and the exact model id it serves.",
@@ -100,8 +101,10 @@ PROVIDERS: dict[str, Provider] = {
 }
 
 
-# Captured before LiteLLM's full provider list is added below. These curated
-# entries (plus ``custom``) are shown first in the model picker and settings.
+# Deliberately minimal curated set (15 providers + custom), cross-checked
+# against vendor/opencodex's provider registry and official provider docs.
+# Do NOT bulk-extend this from LiteLLM's catalog again — the 196-provider
+# flood made the picker unusable; add providers here by hand.
 PRIORITY_PROVIDER_IDS = frozenset(PROVIDERS)
 
 # Evelyn provider id -> provider key registered in the OpenCodex gateway.
@@ -225,72 +228,25 @@ STATIC_MODELS: list[ModelSpec] = [
     # Z.ai
     _m("zai", "glm-5-code", "GLM-5 Code"),
     _m("zai", "glm-4.5-flash", "GLM-4.5 Flash"),
-    # Hugging Face Router
-    ModelSpec("huggingface/meta-llama/Llama-3.3-70B-Instruct",
-              "Llama 3.3 70B (HF Router)", "huggingface",
-              litellm_model="huggingface/meta-llama/Llama-3.3-70B-Instruct"),
+    # OpenCode Go (subscription gateway; live list via Fetch models)
+    _m("opencode-go", "kimi-k2.7-code", "Kimi K2.7 Code (Go)"),
+    _m("opencode-go", "kimi-k3", "Kimi K3 (Go)"),
 ]
 
 STATIC_BY_ID = {spec.id: spec for spec in STATIC_MODELS}
 
-# Every LiteLLM provider is configurable. These maps only refine the ones we
-# can label precisely; anything else falls back to a generated name and key.
-_LOGO_DOMAINS = {
-    "azure": "azure.microsoft.com", "bedrock": "aws.amazon.com",
-    "amazon_nova": "aws.amazon.com", "vertex_ai": "cloud.google.com",
-    "google": "google.com", "huggingface": "huggingface.co",
-    "cohere": "cohere.com", "replicate": "replicate.com",
-    "fireworks_ai": "fireworks.ai", "sambanova": "sambanova.ai",
-    "cerebras": "cerebras.net", "deepinfra": "deepinfra.com",
-    "novita": "novita.ai", "databricks": "databricks.com",
-    "vercel_ai_gateway": "vercel.com", "nvidia_nim": "nvidia.com",
-    "cloudflare": "cloudflare.com", "ai21": "ai21.com",
-    "baseten": "baseten.co", "moonshot": "moonshot.ai",
-    "fal_ai": "fal.ai", "anyscale": "anyscale.com",
-    "voyage": "voyageai.com", "elevenlabs": "elevenlabs.io",
-    "runwayml": "runwayml.com", "mistral": "mistral.ai",
-    "xai": "x.ai", "deepseek": "deepseek.com", "groq": "groq.com",
-    "ollama": "ollama.com", "lm_studio": "lmstudio.ai",
-    "openrouter": "openrouter.ai", "together_ai": "together.ai",
-    "perplexity": "perplexity.ai", "snowflake": "snowflake.com",
-    "watsonx": "ibm.com", "github": "github.com", "poe": "poe.com",
-    "meta": "meta.com", "nscale": "nscale.com", "nebius": "nebius.ai",
-    "hyperbolic": "hyperbolic.xyz", "friendliai": "friendli.ai",
-    "minimax": "minimaxi.com", "zai": "z.ai", "dashscope": "aliyun.com",
-    "qwencloud": "aliyun.com", "modelscope": "modelscope.cn",
-}
-_DISPLAY_NAMES = {
-    "xai": "xAI", "zai": "Z.ai", "ai21": "AI21 Labs", "nvidia_nim": "NVIDIA NIM",
-    "huggingface": "Hugging Face", "openrouter": "OpenRouter", "together_ai": "Together AI",
-    "fireworks_ai": "Fireworks AI", "vercel_ai_gateway": "Vercel AI Gateway",
-    "anthropic_text": "Anthropic Text", "azure_ai": "Azure AI", "lm_studio": "LM Studio",
-    "custom_openai": "Custom OpenAI-compatible", "hosted_vllm": "Hosted vLLM",
-    "github_copilot": "GitHub Copilot", "meta_llama": "Meta Llama", "amazon_nova": "Amazon Nova",
-}
-_ENV_KEYS = {
-    "azure": ("AZURE_API_KEY",), "bedrock": ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"),
-    "vertex_ai": ("GOOGLE_APPLICATION_CREDENTIALS", "GEMINI_API_KEY"),
-    "huggingface": ("HF_TOKEN", "HUGGINGFACE_API_KEY"), "cohere": ("COHERE_API_KEY",),
-    "replicate": ("REPLICATE_API_KEY",), "fireworks_ai": ("FIREWORKS_API_KEY",),
-    "sambanova": ("SAMBANOVA_API_KEY",), "cerebras": ("CEREBRAS_API_KEY",),
-    "github": ("GITHUB_TOKEN",), "vercel_ai_gateway": ("VERCEL_AI_GATEWAY_API_KEY",),
-    "litellm_proxy": ("LITELLM_MASTER_KEY",),
-}
-_LOCAL_PROVIDERS = {
-    "ollama_chat", "lm_studio", "vllm", "hosted_vllm", "custom_openai",
-    "openai_like", "aiohttp_openai", "litellm_proxy", "docker_model_runner",
-    "lemonade", "llamafile", "xinference",
-}
+# LiteLLM is used only as a static model-id registry for the curated
+# providers above (models_for_provider). The provider list itself is NOT
+# extended from LiteLLM's catalog anymore.
 _LITELLM_ALIASES = {
     "together": "together_ai", "lmstudio": "lm_studio", "xai": "xai",
     "gemini": "gemini", "openai": "openai", "anthropic": "anthropic",
 }
-_EXCLUDED_PROVIDERS = {"aiohttp_openai"}
 _litellm_catalog: tuple[list[str], list[str]] | None = None
 
 
 def litellm_catalog() -> tuple[list[str], list[str]]:
-    """LiteLLM's provider ids and model ids, loaded once on demand."""
+    """LiteLLM model ids, loaded once on demand (provider ids unused now)."""
     global _litellm_catalog
     if _litellm_catalog is None:
         try:
@@ -302,30 +258,6 @@ def litellm_catalog() -> tuple[list[str], list[str]]:
             providers, models = [], []
         _litellm_catalog = (providers, models)
     return _litellm_catalog
-
-
-def _extend_providers() -> None:
-    """Make every provider known to LiteLLM configurable from the UI."""
-    provider_ids, _ = litellm_catalog()
-    for raw in provider_ids:
-        if not raw or raw in PROVIDERS or raw == CODEX or raw in _EXCLUDED_PROVIDERS:
-            continue
-        name = _DISPLAY_NAMES.get(raw, raw.replace("_", " ").replace("-", " ").title())
-        env_keys = _ENV_KEYS.get(raw, (f"{raw.upper().replace('-', '_')}_API_KEY",))
-        PROVIDERS[raw] = Provider(
-            id=raw,
-            name=name,
-            kind="litellm",
-            env_keys=env_keys,
-            requires_key=raw not in _LOCAL_PROVIDERS,
-            hint=f"LiteLLM provider `{raw}`. Add its key or endpoint to enable models.",
-            logo_domain=_LOGO_DOMAINS.get(raw),
-        )
-
-
-# Make every provider known to LiteLLM discoverable in the UI. The curated
-# entries above remain first via PRIORITY_PROVIDER_IDS.
-_extend_providers()
 
 
 def models_for_provider(provider_id: str) -> list[ModelSpec]:

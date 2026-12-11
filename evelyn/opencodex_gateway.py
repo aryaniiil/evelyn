@@ -61,6 +61,7 @@ _ADAPTERS: dict[str, tuple[str, str]] = {
     "deepseek": ("openai-chat", "https://api.deepseek.com"),
     "zai": ("openai-responses", "https://api.z.ai"),
     "xai": ("openai-chat", "https://api.x.ai/v1"),
+    "opencode-go": ("openai-chat", "https://opencode.ai/inference/go/v1"),
 }
 _STDERR_LIMIT = 8000
 
