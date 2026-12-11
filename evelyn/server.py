@@ -6,7 +6,6 @@ import json
 import os
 import subprocess
 import sys
-import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
@@ -29,23 +28,14 @@ if not FRONTEND.is_dir():
     FRONTEND = ROOT / "ui" / "frontend"
 
 
-def _warm_litellm() -> None:
-    """Import LiteLLM in the background; its first import takes ~12s."""
-    try:
-        import litellm  # noqa: F401
-    except Exception:
-        pass
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     agent = EvelynAgent(workspace=os.getenv("EVELYN_WORKSPACE", ROOT))
     try:
         await agent.start()
-    except Exception as exc:  # Codex runtime unavailable: LiteLLM models still work.
+    except Exception as exc:  # Native Codex login is optional; BYOK still works.
         print(f"[evelyn] Codex runtime unavailable: {exc}")
     app.state.agent = agent
-    threading.Thread(target=_warm_litellm, name="litellm-warmup", daemon=True).start()
     try:
         yield
     finally:
@@ -129,7 +119,7 @@ def _http_error(exc: Exception) -> HTTPException:
 
 @app.get("/api/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok", "engine": "codex+litellm"}
+    return {"status": "ok", "engine": "codex+opencodex"}
 
 
 # --------------------------------------------------------------------- Models
@@ -147,7 +137,7 @@ async def get_settings(request: Request) -> dict[str, Any]:
 @app.patch("/api/settings")
 async def patch_settings(body: PreferencesUpdate, request: Request) -> dict[str, Any]:
     try:
-        return get_agent(request).update_preferences(
+        return await get_agent(request).update_preferences(
             default_model=body.default_model,
             default_workspace=body.default_workspace,
             model_selection=body.model_selection,
@@ -210,7 +200,7 @@ async def fetch_models(provider_id: str, body: FetchModelsRequest, request: Requ
 @app.put("/api/providers/{provider_id}")
 async def put_provider(provider_id: str, body: ProviderUpdate, request: Request) -> dict[str, Any]:
     try:
-        return get_agent(request).save_provider(
+        return await get_agent(request).save_provider(
             provider_id, api_key=body.api_key, base_url=body.base_url
         )
     except Exception as exc:
@@ -220,7 +210,7 @@ async def put_provider(provider_id: str, body: ProviderUpdate, request: Request)
 @app.delete("/api/providers/{provider_id}")
 async def delete_provider(provider_id: str, request: Request) -> dict[str, Any]:
     try:
-        return get_agent(request).clear_provider(provider_id)
+        return await get_agent(request).clear_provider(provider_id)
     except Exception as exc:
         raise _http_error(exc) from exc
 
@@ -228,7 +218,7 @@ async def delete_provider(provider_id: str, request: Request) -> dict[str, Any]:
 @app.post("/api/models/custom")
 async def add_custom_model(body: CustomModelCreate, request: Request) -> dict[str, Any]:
     try:
-        return get_agent(request).add_custom_model(
+        return await get_agent(request).add_custom_model(
             name=body.name,
             model=body.model,
             provider=body.provider,
@@ -242,7 +232,7 @@ async def add_custom_model(body: CustomModelCreate, request: Request) -> dict[st
 @app.delete("/api/models/custom/{model_id:path}")
 async def remove_custom_model(model_id: str, request: Request) -> dict[str, str]:
     try:
-        get_agent(request).remove_custom_model(model_id)
+        await get_agent(request).remove_custom_model(model_id)
     except Exception as exc:
         raise _http_error(exc) from exc
     return {"status": "removed"}

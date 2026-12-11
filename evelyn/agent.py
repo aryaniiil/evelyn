@@ -1,9 +1,9 @@
 """Async agent runtime used by the Evelyn API and CLI.
 
-Codex models run through the OpenAI Codex SDK (workspace tools included).
-Every other model runs through LiteLLM, so Evelyn can talk to OpenAI,
-Anthropic, Gemini, DeepSeek, Groq, Mistral, OpenRouter, xAI, local servers and
-custom OpenAI-compatible endpoints with the same interface.
+Every model runs through the OpenAI Codex SDK (workspace tools, sandbox,
+streaming, thinking and thread naming included). Native ``codex/*`` models
+use the Codex login; BYOK providers are served by a managed local OpenCodex
+gateway that Codex reaches through a single ``model_provider="opencodex"``.
 """
 
 from __future__ import annotations
@@ -42,6 +42,7 @@ from openai_codex.generated.v2_all import (
 
 from .models import (
     CODEX,
+    PRIORITY_PROVIDER_IDS,
     PROVIDERS,
     ResolvedModel,
     all_models,
@@ -52,10 +53,10 @@ from .models import (
     resolve_model,
 )
 from .settings import CONFIG_DIR, load_dotenv, load_settings, save_settings
-from .codex_providers import CodexProviderConfig, build_client, config_for
+from .codex_providers import build_gateway_codex_client, build_native_codex_client
+from .opencodex_gateway import OpenCodexGateway
 
-# Use LiteLLM's bundled model cost map instead of fetching it from GitHub at
-# import time (the fetch can block for seconds when the network is slow).
+# Keep LiteLLM's lazy catalog import from fetching its cost map at first use.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
 THREADS_FILE = CONFIG_DIR / "threads.json"
@@ -78,6 +79,20 @@ class AgentError(RuntimeError):
 
 def _now_iso() -> str:
     return datetime.now().strftime("%H:%M")
+
+
+def _short_error(value: Any) -> str:
+    """Extract the upstream message from Codex/gateway's verbose error blob."""
+    text = str(getattr(value, "message", None) or value)
+    for marker in ('"message": "', '"message":"'):
+        index = text.find(marker)
+        if index >= 0:
+            rest = text[index + len(marker):]
+            end = rest.find('"')
+            if end > 0:
+                text = rest[:end]
+                break
+    return text.replace("\\n", " ").replace("\n", " ")[:300]
 
 
 def _drive_roots() -> list[dict[str, str]]:
@@ -152,15 +167,17 @@ class ThreadRecord:
 
 
 class EvelynAgent:
-    """Own the Codex client, the LiteLLM router and the thread store."""
+    """Own the Codex clients, the local OpenCodex gateway and the thread store."""
 
     def __init__(self, workspace: str | Path | None = None) -> None:
         load_dotenv()
         self.workspace = str(Path(workspace or os.getenv("EVELYN_WORKSPACE", Path.cwd())).resolve())
         self.settings = load_settings()
+        self.gateway = OpenCodexGateway(CONFIG_DIR)
         self._context: AsyncCodex | None = None
+        self._gateway_context: AsyncCodex | None = None
         self.codex: Any = None
-        self._clients: dict[str, tuple[AsyncCodex, Any]] = {}
+        self.gateway_codex: Any = None
         self.threads: dict[str, ThreadRecord] = {}
         self._save_lock = threading.Lock()
         self._codex_models_cache: tuple[float, list[dict[str, str]]] | None = None
@@ -170,53 +187,66 @@ class EvelynAgent:
         self._load_threads()
 
     # ------------------------------------------------------------------ Codex
-    async def start(self) -> None:
-        """Initialize the Codex client. Auth comes from Codex login or env."""
-        if self.codex is not None:
-            return
-        self._context = AsyncCodex()
+    async def _ensure_gateway(self) -> Any:
+        """Start the local proxy and its shared Codex client on first use."""
+        if self.gateway_codex is not None:
+            return self.gateway_codex
+        await asyncio.to_thread(self.gateway.start, self.settings)
+        context = build_gateway_codex_client(self.gateway.base_url, self.gateway.gateway_key)
         try:
-            self.codex = await self._context.__aenter__()
-        except Exception:
-            self._context = None
-            raise
-
-    async def ensure_client(self, cfg: CodexProviderConfig) -> tuple[AsyncCodex, Any]:
-        """Return a started Codex client for this model provider."""
-        key = f"{cfg.provider_id}:{cfg.base_url}:{bool(cfg.api_key)}"
-        cached = self._clients.get(key)
-        if cached is not None:
-            return cached
-        context: AsyncCodex | None = None
-        try:
-            context = build_client(cfg)
             client = await context.__aenter__()
-            result = (context, client)
-            self._clients[key] = result
-            return result
         except Exception:
-            if context is not None:
-                try:
-                    await context.__aexit__(None, None, None)
-                except Exception:
-                    pass
+            await asyncio.to_thread(self.gateway.stop)
             raise
+        self._gateway_context = context
+        self.gateway_codex = client
+        return client
+
+    async def _ensure_native(self) -> Any:
+        """Start the native Codex client used for accounts and ``codex/*``."""
+        if self.codex is None:
+            self._context = build_native_codex_client()
+            try:
+                self.codex = await self._context.__aenter__()
+            except Exception:
+                self._context = None
+                self.codex = None
+                raise
+        return self.codex
+
+    async def _reload_gateway(self) -> None:
+        """Apply changed keys/models without respawning a running Codex client."""
+        await asyncio.to_thread(self.gateway.reload, self.settings)
+
+    async def start(self) -> None:
+        """Start the gateway and native client; BYOK works without a login."""
+        await self._ensure_gateway()
+        try:
+            await self._ensure_native()
+        except Exception:
+            # Codex OAuth may not exist yet; BYOK models remain usable.
+            pass
 
     async def close(self) -> None:
-        """Release all Codex clients and any pending login wait."""
+        """Release both Codex clients, the gateway and any pending login wait."""
         if self._login_task is not None and not self._login_task.done():
             self._login_task.cancel()
         self._login_task = None
-        for context, _client in self._clients.values():
+        if self._gateway_context is not None:
             try:
-                await context.__aexit__(None, None, None)
+                await self._gateway_context.__aexit__(None, None, None)
             except Exception:
                 pass
-        self._clients.clear()
+            self._gateway_context = None
+        self.gateway_codex = None
         if self._context is not None:
-            await self._context.__aexit__(None, None, None)
+            try:
+                await self._context.__aexit__(None, None, None)
+            except Exception:
+                pass
             self._context = None
-            self.codex = None
+        self.codex = None
+        await asyncio.to_thread(self.gateway.stop)
 
     async def codex_models(self) -> list[dict[str, str]]:
         now = time.monotonic()
@@ -224,8 +254,8 @@ class EvelynAgent:
             return self._codex_models_cache[1]
         models: list[dict[str, str]] = []
         try:
-            await self.start()
-            response = await self.codex.models()
+            client = await self._ensure_native()
+            response = await client.models()
             for item in getattr(response, "data", None) or []:
                 model_id = getattr(item, "id", None)
                 if not model_id:
@@ -250,8 +280,8 @@ class EvelynAgent:
             return self._codex_ready_cache[1]
         ready = False
         try:
-            await self.start()
-            account = await self.codex.account()
+            client = await self._ensure_native()
+            account = await client.account()
             ready = getattr(account, "account", None) is not None
         except Exception:
             ready = False
@@ -260,10 +290,10 @@ class EvelynAgent:
 
     async def codex_login_device(self) -> dict[str, Any]:
         """Start a ChatGPT device-code login and return the code to show the user."""
-        await self.start()
+        client = await self._ensure_native()
         if self._login_task is not None and not self._login_task.done():
             self._login_task.cancel()
-        handle = await self.codex.login_chatgpt_device_code()
+        handle = await client.login_chatgpt_device_code()
         self._login = {
             "login_id": handle.login_id,
             "verification_url": handle.verification_url,
@@ -287,14 +317,14 @@ class EvelynAgent:
         return dict(self._login)
 
     async def codex_login_api_key(self, api_key: str) -> dict[str, Any]:
-        await self.start()
-        await self.codex.login_api_key(api_key)
+        client = await self._ensure_native()
+        await client.login_api_key(api_key)
         self._codex_ready_cache = None
         return {"authenticated": await self.codex_ready(refresh=True)}
 
     async def codex_logout(self) -> dict[str, Any]:
-        await self.start()
-        await self.codex.logout()
+        client = await self._ensure_native()
+        await client.logout()
         self._codex_ready_cache = None
         return {"authenticated": False}
 
@@ -396,7 +426,11 @@ class EvelynAgent:
         for provider in providers:
             if provider["id"] == CODEX:
                 provider["configured"] = codex_ready
-        providers.sort(key=lambda provider: (not provider["configured"], provider["name"].lower()))
+        providers.sort(key=lambda provider: (
+            provider["id"] not in PRIORITY_PROVIDER_IDS,
+            not provider["configured"],
+            provider["name"].lower(),
+        ))
         return providers
 
     async def model_list(self) -> dict[str, Any]:
@@ -478,6 +512,9 @@ class EvelynAgent:
             new_title = title.strip() or record.title
             renamed = new_title != record.title
             record.title = new_title
+        if model and model != record.model:
+            # A Codex thread is bound to the model it was started with.
+            record.remote_id = None
         if model:
             record.model = model
             try:
@@ -488,11 +525,21 @@ class EvelynAgent:
             record.workspace = self.resolve_workspace(workspace)
         record.updated_at = time.time()
         self._save_threads()
-        # Codex supports native thread names; keep the SDK thread in sync.
+        # Codex supports native thread names; keep the correct SDK thread in
+        # sync for both native and BYOK conversations.
         if renamed and record.remote_id:
             try:
-                await self.start()
-                thread = await self.codex.thread_resume(record.remote_id, cwd=self.workspace_for(record))
+                if record.engine == CODEX:
+                    client = await self._ensure_native()
+                    model_provider = None
+                else:
+                    client = await self._ensure_gateway()
+                    model_provider = "opencodex"
+                thread = await client.thread_resume(
+                    record.remote_id,
+                    cwd=self.workspace_for(record),
+                    model_provider=model_provider,
+                )
                 await thread.set_name(record.title)
             except Exception:
                 pass
@@ -508,6 +555,9 @@ class EvelynAgent:
     ) -> dict[str, Any]:
         """Run one turn on a thread and return a JSON-safe result."""
         record = self.get_thread(thread_id)
+        if model and model != record.model:
+            # A Codex thread is bound to the model it was started with.
+            record.remote_id = None
         if model:
             record.model = model
         if workspace:
@@ -566,6 +616,9 @@ class EvelynAgent:
     ) -> AsyncIterator[dict[str, Any]]:
         """Yield live events for a turn, then persist the completed message."""
         record = self.get_thread(thread_id)
+        if model and model != record.model:
+            # A Codex thread is bound to the model it was started with.
+            record.remote_id = None
         if model:
             record.model = model
         if workspace:
@@ -638,18 +691,23 @@ class EvelynAgent:
             yield {"type": "done", **final}
 
     @staticmethod
-    def _activity_text(item: Any) -> dict[str, Any]:
-        kind = str(getattr(item, "type", "tool") or "tool")
-        text = ""
+    def _activity_text(item: Any) -> dict[str, Any] | None:
+        """Render a known tool item, or None for items with no visible action."""
         if isinstance(item, CommandExecutionThreadItem):
+            kind = "command"
             text = str(getattr(item, "command", "") or "")
         elif isinstance(item, FileChangeThreadItem):
+            kind = "file_change"
             changes = getattr(item, "changes", None) or []
             text = f"{len(changes)} file change(s)"
         elif isinstance(item, McpToolCallThreadItem):
+            kind = "mcp_tool"
             text = f"{getattr(item, 'server', '')}.{getattr(item, 'tool', '')}".strip(".")
         elif isinstance(item, PlanThreadItem):
+            kind = "plan"
             text = str(getattr(item, "text", "") or "")
+        else:
+            return None
         return {
             "type": "activity",
             "kind": kind,
@@ -658,30 +716,33 @@ class EvelynAgent:
             "id": str(getattr(item, "id", "") or ""),
         }
 
-    async def _stream_codex(
-        self, record: ThreadRecord, resolved: ResolvedModel, prompt: str
-    ) -> AsyncIterator[dict[str, Any]]:
-        cfg = config_for(resolved, self.settings)
-        if cfg.provider_id == CODEX:
-            await self.start()
+    async def _codex_thread(self, record: ThreadRecord, resolved: ResolvedModel) -> Any:
+        """Resume or start the correct Codex thread for a resolved model."""
+        if resolved.provider == CODEX:
+            client = await self._ensure_native()
             if not await self.codex_ready(refresh=True):
                 raise AgentError(
                     "Codex is not signed in. Sign in with ChatGPT or set CODEX_API_KEY.", 401
                 )
-            client = self.codex
+            model_provider = None
         else:
             provider = PROVIDERS.get(resolved.provider)
-            if provider and provider.requires_key and not cfg.api_key:
+            saved_key, _saved_base = provider_credentials(resolved.provider, self.settings)
+            if provider and provider.requires_key and not (resolved.api_key or saved_key):
                 raise AgentError(f"No API key configured for {resolved.provider_name}.", 400)
-            _context, client = await self.ensure_client(cfg)
+            client = await self._ensure_gateway()
+            model_provider = "opencodex"
         model = resolved.model or None
-        model_provider = cfg.model_provider or None
         workspace = self.workspace_for(record)
         thread = None
         if record.remote_id:
             try:
                 thread = await client.thread_resume(
-                    record.remote_id, cwd=workspace, model=model, model_provider=model_provider
+                    record.remote_id,
+                    cwd=workspace,
+                    model=model,
+                    model_provider=model_provider,
+                    developer_instructions=SYSTEM_PROMPT,
                 )
             except Exception:
                 thread = None
@@ -691,6 +752,7 @@ class EvelynAgent:
                 sandbox=Sandbox.workspace_write,
                 model=model,
                 model_provider=model_provider,
+                developer_instructions=SYSTEM_PROMPT,
             )
             record.remote_id = thread.id
         if record.title and record.title != "New conversation":
@@ -698,6 +760,12 @@ class EvelynAgent:
                 await thread.set_name(record.title)
             except Exception:
                 pass
+        return thread
+
+    async def _stream_codex(
+        self, record: ThreadRecord, resolved: ResolvedModel, prompt: str
+    ) -> AsyncIterator[dict[str, Any]]:
+        thread = await self._codex_thread(record, resolved)
 
         full_text = ""
         turn = await thread.turn(prompt)
@@ -735,15 +803,26 @@ class EvelynAgent:
                     if text:
                         yield {"type": "thinking", "text": text}
                 else:
-                    yield self._activity_text(item)
+                    activity = self._activity_text(item)
+                    if activity:
+                        yield activity
             elif isinstance(payload, ItemStartedNotification):
                 item = payload.item
                 if not isinstance(item, AgentMessageThreadItem):
-                    yield self._activity_text(item)
+                    activity = self._activity_text(item)
+                    if activity:
+                        yield activity
+            elif isinstance(payload, FileChangePatchUpdatedNotification):
+                changes = getattr(payload, "changes", None) or []
+                yield {
+                    "type": "activity",
+                    "kind": "file_change",
+                    "text": f"{len(changes)} file patch(es)",
+                    "status": "running",
+                }
             elif isinstance(payload, (
                 CommandExecutionOutputDeltaNotification,
                 FileChangeOutputDeltaNotification,
-                FileChangePatchUpdatedNotification,
                 McpToolCallProgressNotification,
             )):
                 delta = str(getattr(payload, "delta", None) or getattr(payload, "message", None) or "")
@@ -758,7 +837,12 @@ class EvelynAgent:
                 usage = str(payload.token_usage)
             elif isinstance(payload, TurnCompletedNotification):
                 status = str(payload.turn.status)
-                error = str(payload.turn.error) if payload.turn.error else None
+                failure = payload.turn.error
+                error = _short_error(failure) if failure else None
+                if not status.lower().endswith("completed") and not error:
+                    error = f"Turn {status.rsplit('.', 1)[-1].lower()}"
+        if error and not full_text:
+            yield {"type": "error", "message": error}
         yield {
             "type": "done",
             "status": status,
@@ -768,43 +852,7 @@ class EvelynAgent:
         }
 
     async def _run_codex(self, record: ThreadRecord, resolved: ResolvedModel, prompt: str) -> dict[str, Any]:
-        cfg = config_for(resolved, self.settings)
-        if cfg.provider_id == CODEX:
-            await self.start()
-            if not await self.codex_ready(refresh=True):
-                raise AgentError(
-                    "Codex is not signed in. Sign in with ChatGPT or set CODEX_API_KEY.", 401
-                )
-            client = self.codex
-        else:
-            provider = PROVIDERS.get(resolved.provider)
-            if provider and provider.requires_key and not cfg.api_key:
-                raise AgentError(f"No API key configured for {resolved.provider_name}.", 400)
-            _context, client = await self.ensure_client(cfg)
-        model = resolved.model or None
-        model_provider = cfg.model_provider or None
-        workspace = self.workspace_for(record)
-        thread = None
-        if record.remote_id:
-            try:
-                thread = await client.thread_resume(
-                    record.remote_id, cwd=workspace, model=model, model_provider=model_provider
-                )
-            except Exception:
-                thread = None
-        if thread is None:
-            thread = await client.thread_start(
-                cwd=workspace,
-                sandbox=Sandbox.workspace_write,
-                model=model,
-                model_provider=model_provider,
-            )
-            record.remote_id = thread.id
-        if record.title and record.title != "New conversation":
-            try:
-                await thread.set_name(record.title)
-            except Exception:
-                pass
+        thread = await self._codex_thread(record, resolved)
         result = await thread.run(prompt)
         error = str(result.error) if result.error is not None else None
         if error and not result.final_response:
@@ -829,7 +877,7 @@ class EvelynAgent:
             "config_dir": str(CONFIG_DIR),
         }
 
-    def update_preferences(
+    async def update_preferences(
         self,
         *,
         default_model: str | None = None,
@@ -854,9 +902,10 @@ class EvelynAgent:
         if profile_name is not None:
             self.settings["profile_name"] = profile_name
         save_settings(self.settings)
+        await self._reload_gateway()
         return self.public_settings()
 
-    def save_provider(
+    async def save_provider(
         self,
         provider_id: str,
         *,
@@ -879,16 +928,18 @@ class EvelynAgent:
         if not entry:
             self.settings["providers"].pop(provider_id, None)
         save_settings(self.settings)
+        await self._reload_gateway()
         return provider_public(provider_id, self.settings)
 
-    def clear_provider(self, provider_id: str) -> dict[str, Any]:
+    async def clear_provider(self, provider_id: str) -> dict[str, Any]:
         if provider_id not in PROVIDERS:
             raise KeyError(f"unknown provider: {provider_id}")
         self.settings.get("providers", {}).pop(provider_id, None)
         save_settings(self.settings)
+        await self._reload_gateway()
         return provider_public(provider_id, self.settings)
 
-    def add_custom_model(
+    async def add_custom_model(
         self,
         *,
         name: str,
@@ -908,12 +959,13 @@ class EvelynAgent:
             "api_key": (api_key or "").strip() or None,
         }
         if not entry["model"]:
-            raise ValueError("A LiteLLM model id is required, e.g. `anthropic/claude-sonnet-4-5`.")
+            raise ValueError("A model id is required, e.g. `claude-sonnet-4-5` or `minimax-m3.1-flash:free`.")
         self.settings.setdefault("custom_models", []).append(entry)
         save_settings(self.settings)
+        await self._reload_gateway()
         return custom_public(entry)
 
-    def remove_custom_model(self, model_id: str) -> None:
+    async def remove_custom_model(self, model_id: str) -> None:
         entries = self.settings.get("custom_models") or []
         remaining = [entry for entry in entries if entry.get("id") != model_id]
         if len(remaining) == len(entries):
@@ -922,6 +974,7 @@ class EvelynAgent:
         if self.settings.get("default_model") == model_id:
             self.settings["default_model"] = None
         save_settings(self.settings)
+        await self._reload_gateway()
 
     # --------------------------------------------------------------------- Misc
     def provider_credentials(self, provider_id: str) -> tuple[str | None, str | None]:

@@ -1,64 +1,44 @@
-"""Codex SDK clients for arbitrary OpenAI-compatible model providers.
+"""Codex SDK client factories.
 
-Codex app-server supports custom providers via `model_providers.<id>` config.
-We build one AsyncCodex client per configured provider, injecting the API key
-through an env var and overriding the provider's base URL at launch.
+Every model runs through ``AsyncCodex``. Native Codex models use the existing
+ChatGPT login (or ``CODEX_API_KEY``); BYOK models use one shared client wired
+to the managed local OpenCodex gateway as a ``model_provider``.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any
+import os
 
 from openai_codex import AsyncCodex
 from openai_codex.client import CodexConfig
 
-from .models import CODEX, PROVIDERS, ResolvedModel, provider_credentials
+
+def build_native_codex_client() -> AsyncCodex:
+    """Codex client for native ``codex/*`` models and account management."""
+    return AsyncCodex()
 
 
-@dataclass(frozen=True)
-class CodexProviderConfig:
-    provider_id: str
-    model_provider: str
-    base_url: str | None
-    api_key: str | None
+def build_gateway_codex_client(gateway_base_url: str, gateway_api_key: str) -> AsyncCodex:
+    """Single shared Codex client whose model provider is the local gateway.
 
-
-def config_for(resolved: ResolvedModel, settings: dict[str, Any]) -> CodexProviderConfig:
-    provider_id = resolved.provider
-    if provider_id == CODEX:
-        return CodexProviderConfig(CODEX, "", None, None)
-    provider = PROVIDERS.get(provider_id)
-    saved_api_key, saved_base = provider_credentials(provider_id, settings)
-    api_key = resolved.api_key or saved_api_key
-    base_url = resolved.base_url or saved_base or (provider.default_base_url if provider else None)
-    return CodexProviderConfig(
-        provider_id=provider_id,
-        model_provider=f"evelyn_{provider_id}",
-        base_url=base_url,
-        api_key=api_key,
+    ``wire_api="responses"`` makes Codex speak the OpenAI Responses protocol
+    to OpenCodex, which translates each routed model to its provider's wire.
+    """
+    overrides = (
+        'model_provider="opencodex"',
+        'model_providers.opencodex.name="OpenCodex"',
+        f'model_providers.opencodex.base_url="{gateway_base_url}"',
+        'model_providers.opencodex.env_key="EVELYN_OPENCODEX_KEY"',
+        'model_providers.opencodex.wire_api="responses"',
+        "model_providers.opencodex.stream_idle_timeout_ms=7200000",
+        "model_providers.opencodex.stream_max_retries=5",
+        "model_providers.opencodex.request_max_retries=4",
     )
-
-
-def build_client(config: CodexProviderConfig) -> AsyncCodex:
-    """Create an AsyncCodex wired to this provider (official or custom)."""
-    if config.provider_id == CODEX:
-        return AsyncCodex()
-
-    overrides = [
-        f'model_providers.{config.model_provider}.name="{config.provider_id}"',
-        "model_providers." + config.model_provider + ".requires_openai_auth=false",
-    ]
-    if config.base_url:
-        overrides.append(f'model_providers.{config.model_provider}.base_url="{config.base_url}"')
-    if config.api_key:
-        overrides.append(f'model_providers.{config.model_provider}.env_key="EVELYN_PROVIDER_KEY"')
-
     return AsyncCodex(
         CodexConfig(
-            config_overrides=tuple(overrides),
-            env={"EVELYN_PROVIDER_KEY": config.api_key or ""},
-            client_name="evelyn_codex_sdk",
-            client_title="Evelyn Codex SDK",
+            config_overrides=overrides,
+            env={**os.environ, "EVELYN_OPENCODEX_KEY": gateway_api_key},
+            client_name="evelyn_opencodex_codex",
+            client_title="Evelyn OpenCodex",
         )
     )

@@ -1,0 +1,157 @@
+/**
+ * What to tell the operator after a failed self-update (#5624).
+ *
+ * The transactional updater (`transactional-install.mjs`) either leaves the live package
+ * untouched, rolls it back, or — only on a double fault — leaves it moved aside with a recovery
+ * marker. Each of those needs a different next step, and the one command a user most often
+ * reaches for after a failed update, a bare `npm install -g` under a live proxy, is the one that
+ * fences the proxy (#5496). So the guidance stops the proxy first.
+ *
+ * Plain ESM with no Bun APIs: the Node launcher (`bin/ocx.mjs`) imports it.
+ */
+
+import { pnpmGlobalCommandArgs } from "./pnpm-global-install.mjs";
+
+/**
+ * Manual replacement must wait for recovery and stop the runtime through its owner first.
+ * @param {{ bin: string; args: string[]; owner?: import("./pnpm-global-install.mjs").PnpmGlobalOwner; platform?: NodeJS.Platform }} command
+ * @returns {string[]}
+ */
+export function manualUpdateFailureGuidance({ bin, args, owner, platform = process.platform }) {
+  const windows = platform === "win32";
+  const quote = value => /^[a-zA-Z0-9_@./:=-]+$/.test(value) ? value
+    : "'" + value.replaceAll("'", windows ? "''" : "'\\''") + "'";
+  const commandBin = owner ? owner.commandPath : bin;
+  const commandArgs = owner ? pnpmGlobalCommandArgs(args, owner) : args;
+  const install = (windows ? "& " : "") + [commandBin, ...commandArgs].map(quote).join(" ");
+  return [
+    "Next: run 'ocx status' and let any in-progress recovery finish.",
+    "If a proxy is running, stop it through its owner ('ocx stop', the owning service, or the desktop app) and confirm it has stopped before installing.",
+    (windows ? "Then run in PowerShell: " : "Then run: ") + install,
+    "After installation completes, restart through the owning service ('ocx service restart') or desktop app; run 'ocx start' if unmanaged.",
+  ];
+}
+
+/** Phases in which the live package was never touched. */
+const UNTOUCHED_PHASES = new Set(["stage", "verify", "authorize", "swap-backup"]);
+
+/**
+ * @param {{ phase?: string; rolledBack?: boolean; pkgName: string; version?: string; tag?: string }} failure
+ * @returns {{ previousVersionKept: boolean; lines: string[] }}
+ */
+export function npmUpdateFailureGuidance({ phase, rolledBack, pkgName, version, tag }) {
+  const manual = manualUpdateFailureGuidance({
+    bin: "npm", args: ["install", "-g", "--allow-scripts=bun", pkgName + "@" + (version || tag || "latest")],
+  });
+  const kept = UNTOUCHED_PHASES.has(phase ?? "") || rolledBack === true;
+  if (!kept) {
+    return {
+      previousVersionKept: false,
+      lines: [
+        "The previous version was moved aside and could not be put back automatically.",
+        "Next: run the \"restore\" command recorded in .ocx-recovery.json next to the package, or follow the manual reinstall steps below.",
+        ...manual,
+      ],
+    };
+  }
+  return {
+    previousVersionKept: true,
+    lines: [
+      "The previous version is still installed.",
+      "Next: run 'ocx update' again. If it fails the same way, reinstall manually:",
+      ...manual,
+    ],
+  };
+}
+
+/**
+ * Generic dashboard failures retain the launcher's exit status. Its output can carry local
+ * paths, so point at the terminal where the launcher prints the phase-specific step.
+ */
+export const GUI_UPDATE_FAILURE_NEXT_STEP =
+  "Run 'ocx update' in a terminal to see the reason and the exact recovery step.";
+
+const stopMessages = new Map([
+  ["access-denied", "Windows denied access during the service stop."],
+  ["evidence-unreadable", "OpenCodex could not read the Windows service or process state needed to verify the stop."],
+  ["unbound-wrapper", "OpenCodex could not verify ownership of the Windows service wrapper."],
+  ["unverified-budget", "The remaining time was insufficient to verify the Windows service stop."],
+]);
+export const DASHBOARD_STOP_ARG = "--ocx-dashboard-stop=";
+
+// The worker appends this private argument after logging the public command. Consume it
+// before the launcher starts children. Older launchers ignore the argument and construct
+// their own stop and package-manager argv; neither receives the worker's correlation value.
+export function takeDashboardStopToken(argv, platform) {
+  const arg = argv.at(-1);
+  if (platform !== "win32" || argv[2] !== "update" || !argv.includes("--update-worker-result")
+    || typeof arg !== "string" || !arg.startsWith(DASHBOARD_STOP_ARG)) return null;
+  const token = arg.slice(DASHBOARD_STOP_ARG.length);
+  if (!/^[0-9a-f]{32}$/.test(token)) return null;
+  argv.pop();
+  return token;
+}
+
+/** A failed stop whose report names none of the reasons above, carried only beside proxy-down. */
+const UNCLASSIFIED_STOP = "unclassified";
+const PROXY_DOWN = new Set(["service", "direct"]);
+
+function stopReportReason(result) {
+  if (result.status !== 1 || result.signal || result.error
+    || typeof result.stdout !== "string" || result.stdout.length > 8192) return null;
+  try {
+    const report = JSON.parse(result.stdout);
+    if (report?.schema === "ocx-stop/1" && report.ok === false && report.outcome === "failed"
+      && report.exitCode === 1 && stopMessages.has(report.serviceStopReason)) return report.serviceStopReason;
+  } catch { /* Old or malformed output keeps the generic update failure. */ }
+  return null;
+}
+
+/**
+ * Only the stdout of the launcher's own stop --json child is a stop report. `proxyDown` is the
+ * launcher's own finding that the failed stop left the proxy proven not answering (#9273):
+ * `service` or `direct` names how it was run, so the dashboard can name the restart. It rides on
+ * the same token-bound line, with `unclassified` standing in for a stop reason the report lacks.
+ */
+export function dashboardStopMarker(token, result, proxyDown = null) {
+  if (!token) return null;
+  const down = PROXY_DOWN.has(proxyDown) ? ` proxy-down=${proxyDown}` : "";
+  const reason = stopReportReason(result) ?? (down ? UNCLASSIFIED_STOP : null);
+  return reason ? `ocx-dashboard-pre-stop/1 ${token} ${reason}${down}` : null;
+}
+
+function readDashboardMarker(token, result) {
+  if (!token || result.status !== 1 || result.signal || result.error || typeof result.stdout !== "string") return null;
+  const stdout = result.stdout.trimEnd();
+  const line = stdout.slice(stdout.lastIndexOf("\n") + 1);
+  const prefix = `ocx-dashboard-pre-stop/1 ${token} `;
+  if (!line.startsWith(prefix)) return null;
+  const [reason, down, ...rest] = line.slice(prefix.length).split(" ");
+  if (rest.length > 0 || !(stopMessages.has(reason) || (reason === UNCLASSIFIED_STOP && down !== undefined))) return null;
+  if (down === undefined) return { reason, proxyDown: null };
+  const kind = down.startsWith("proxy-down=") ? down.slice("proxy-down=".length) : null;
+  return PROXY_DOWN.has(kind) ? { reason, proxyDown: kind } : null;
+}
+
+export function readDashboardStopReason(token, result) {
+  const marker = readDashboardMarker(token, result);
+  return marker && marker.reason !== UNCLASSIFIED_STOP ? marker.reason : null;
+}
+
+/** `service` or `direct` when the launcher proved the failed stop left the proxy down (#9273). */
+export function readDashboardProxyDown(token, result) {
+  return readDashboardMarker(token, result)?.proxyDown ?? null;
+}
+
+export function dashboardStopFailureMessage(reason, proxyDown = null) {
+  const message = stopMessages.get(reason);
+  const down = proxyDown === "service" || proxyDown === "direct"
+    ? `The proxy is no longer answering, and Codex may still be routed to it. Run '${proxyDown === "service" ? "ocx service restart" : "ocx start"}' to serve again, or 'ocx stop' to return Codex to its native setup; then check 'ocx status' and retry the update.`
+    : null;
+  if (!message) return down ? `Update stopped before package replacement. ${down}` : null;
+  const stop = reason === "unverified-budget"
+    ? "Run 'ocx stop --deadline-ms <ms>' with a longer total deadline"
+    : "Run 'ocx stop'";
+  const verified = `Update stopped before package replacement. ${message} ${stop} in the same Windows account. Once the stop is verified, run 'ocx update'.`;
+  return down ? `${verified} ${down}` : verified;
+}

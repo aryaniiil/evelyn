@@ -1,12 +1,23 @@
 # Evelyn
 
-Evelyn is a personal autonomous agent with a **Next.js + Tauri desktop UI** and a **Python backend**. **Every model runs through the OpenAI Codex Python SDK**: Codex models use the existing login, while other providers are registered as Codex `model_providers` with their base URL and API key. That gives all models Codex's native tools, workspace sandbox, streaming, reasoning and thread naming. LiteLLM is used only as a static model-id catalog.
+Evelyn is a personal autonomous agent with a **Next.js + Tauri desktop UI** and a **Python backend**. **Every model runs through the OpenAI Codex Python SDK**: `codex/*` models use the existing login, while BYOK providers are served by a managed local OpenCodex proxy (`vendor/opencodex`, driven by `evelyn/opencodex_gateway.py`) that Codex reaches as a single `model_provider="opencodex"`. That gives all models Codex's native tools, workspace sandbox, streaming, reasoning and thread naming. LiteLLM remains only the static provider/model catalog.
 
 ## Run
 
+Clone, then two commands — everything else is automatic:
+
 ```sh
-python -m pip install -e evelyn
-npm run dev          # local API on http://127.0.0.1:8787
+npm install
+npm run dev          # sets up Python + OpenCodex + frontend deps on first run, then serves http://127.0.0.1:8787
+```
+
+Requirements: Node 18+, Python 3.10+. Bun is provided by npm (root
+`bun` devDependency / on-demand fetch); no global installs needed. The first
+`npm run dev` takes a few minutes (pip install, `bun install` in
+`vendor/opencodex`, frontend install + build); later runs skip straight to
+the server. Optional:
+
+```sh
 npm run tauri:dev    # Tauri window (needs Rust + WebView2)
 python -m evelyn.cli "Say hello"   # headless one-shot turn
 python -m evelyn.cli --list-models
@@ -27,7 +38,8 @@ python -m evelyn.cli --list-models
 
 ## Layout
 
-- `evelyn/` — Python agent runtime (`agent.py`, `models.py`, `settings.py`), FastAPI server and CLI.
+- `evelyn/` — Python agent runtime (`agent.py`, `codex_providers.py`, `opencodex_gateway.py`, `models.py`, `settings.py`), FastAPI server and CLI.
+- `vendor/opencodex/` — vendored OpenCodex proxy (run `bun install` inside it once).
 - `ui/frontend/` — Next.js 15 UI (AionUi-inspired dark chat workspace, model picker, Settings).
 - `ui/src-tauri/` — Tauri shell.
 - `brand/` — Evelyn logo artwork.

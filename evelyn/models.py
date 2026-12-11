@@ -1,9 +1,11 @@
 """Model catalog and provider resolution for Evelyn.
 
-Codex models are handled by the ``openai_codex`` SDK. Every other provider is
-routed through LiteLLM, which gives Evelyn one interface for OpenAI,
-Anthropic, Gemini, DeepSeek, Groq, Mistral, OpenRouter, xAI, local Ollama /
-LM Studio and any custom OpenAI-compatible endpoint.
+Every model is executed by the ``openai_codex`` SDK. Native ``codex/*`` models
+use the Codex login; every BYOK provider is reached through the managed local
+OpenCodex gateway (``evelyn/opencodex_gateway.py`` running
+``vendor/opencodex``), which exposes one OpenAI-compatible ``/v1`` endpoint
+for all of its registered model ids. LiteLLM is used here only as a static
+catalog of provider and model ids.
 """
 
 from __future__ import annotations
@@ -93,9 +95,60 @@ PROVIDERS: dict[str, Provider] = {
                             "https://router.huggingface.co/v1", logo_domain="huggingface.co"),
     "custom": Provider(
         "custom", "Custom / OpenAI-compatible", "litellm", ("CUSTOM_API_KEY",),
-        hint="Use a full LiteLLM model string such as `azure/my-deployment`.",
+        hint="Any OpenAI-compatible endpoint: set its base URL and the exact model id it serves.",
     ),
 }
+
+
+# Captured before LiteLLM's full provider list is added below. These curated
+# entries (plus ``custom``) are shown first in the model picker and settings.
+PRIORITY_PROVIDER_IDS = frozenset(PROVIDERS)
+
+# Evelyn provider id -> provider key registered in the OpenCodex gateway.
+# ``openai`` and ``anthropic`` need aliases: opencodex claims those exact ids
+# for its ChatGPT-OAuth pool and Claude-OAuth instance rows, which would
+# ignore a BYOK apiKey (verified against vendor/opencodex v2.100.0).
+GATEWAY_PROVIDER_KEYS: dict[str, str] = {
+    "openai": "openai-api",
+    "anthropic": "anthropic-key",
+}
+
+
+def gateway_provider_key(provider_id: str) -> str:
+    """Provider key under which this Evelyn provider is registered in OpenCodex."""
+    return GATEWAY_PROVIDER_KEYS.get(provider_id, provider_id)
+
+
+def encode_gateway_model(native_model_id: str) -> str:
+    """Encode a native model id for a Codex-facing routed slug.
+
+    OpenCodex slugs are ``<provider>/<id>`` with inner slashes dashed out
+    (its slug codec decodes them back against the provider's known ids).
+    """
+    return native_model_id.replace("/", "-")
+
+
+def gateway_model_id(provider_id: str, native_model_id: str) -> str:
+    """Routed model id sent to Codex for a BYOK turn: ``<gateway provider>/<native>``."""
+    return f"{gateway_provider_key(provider_id)}/{encode_gateway_model(native_model_id)}"
+
+
+def custom_gateway_provider_key(entry: dict[str, Any]) -> str:
+    """OpenCodex provider key for one custom-model entry (one row per entry)."""
+    import re
+
+    raw = str(entry.get("id") or "custom")
+    key = re.sub(r"[^A-Za-z0-9_-]", "-", raw).strip("-")
+    return key or "custom-entry"
+
+
+def custom_native_model(entry: dict[str, Any]) -> str:
+    """Upstream model id for a custom entry, without a redundant ``custom/`` prefix."""
+    model = str(entry.get("model") or "").strip()
+    provider_id = str(entry.get("provider") or "custom")
+    if provider_id in ("custom", "openai_like") and model.startswith(f"{provider_id}/"):
+        model = model.split("/", 1)[1]
+    return model
 
 
 @dataclass(frozen=True)
@@ -270,6 +323,11 @@ def _extend_providers() -> None:
         )
 
 
+# Make every provider known to LiteLLM discoverable in the UI. The curated
+# entries above remain first via PRIORITY_PROVIDER_IDS.
+_extend_providers()
+
+
 def models_for_provider(provider_id: str) -> list[ModelSpec]:
     """Curated + LiteLLM registry models for one configured provider."""
     prefix = _LITELLM_ALIASES.get(provider_id, provider_id)
@@ -358,8 +416,8 @@ class ResolvedModel:
     name: str
     provider: str
     provider_name: str
-    engine: str  # "codex" or "litellm"
-    model: str  # Codex model id or LiteLLM model string
+    engine: str  # "codex" (native login) or "litellm" (BYOK via OpenCodex gateway)
+    model: str  # Codex model id, or routed gateway slug `<provider>/<native>`
     api_key: str | None = None
     base_url: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
@@ -381,11 +439,12 @@ def provider_credentials(provider_id: str, settings: dict[str, Any]) -> tuple[st
 
 
 def runtime_base_url(provider: Provider, settings: dict[str, Any]) -> str | None:
-    """Only pass api_base to LiteLLM when the user explicitly set one.
+    """Base URL to register with the local OpenCodex gateway, if explicit.
 
-    LiteLLM already resolves official providers (Gemini, Anthropic, OpenAI…)
-    to the correct endpoint. Feeding it our documented base URL produces
-    malformed request paths and 404s.
+    Official providers ship with adapter-native default endpoints in the
+    gateway, so only a base URL the user actually configured is forwarded
+    (as the provider's ``baseUrl`` in ``$OPENCODEX_HOME/config.json``). The
+    Codex client never sees this value.
     """
     saved = (settings.get("providers") or {}).get(provider.id) or {}
     if saved.get("base_url"):
@@ -543,13 +602,15 @@ def resolve_model(model_id: str | None, settings: dict[str, Any], fallback: str 
             provider_id = entry.get("provider") or "custom"
             provider = PROVIDERS.get(provider_id, PROVIDERS["custom"])
             api_key, base_url = provider_credentials(provider_id, settings)
+            native = custom_native_model(entry)
             return ResolvedModel(
                 id=target,
                 name=entry.get("name") or entry.get("model") or target,
                 provider=provider_id,
                 provider_name=provider.name,
                 engine="litellm",
-                model=entry.get("model") or "",
+                # Routed slug registered by OpenCodexGateway.write_config().
+                model=f"{custom_gateway_provider_key(entry)}/{encode_gateway_model(native)}",
                 api_key=entry.get("api_key") or api_key,
                 base_url=entry.get("api_base") or base_url,
             )
@@ -564,13 +625,14 @@ def resolve_model(model_id: str | None, settings: dict[str, Any], fallback: str 
                 engine="codex", model=spec.codex_model or "",
             )
         api_key, _ = provider_credentials(provider.id, settings)
+        native = spec.id.split("/", 1)[1] if "/" in spec.id else spec.id
         return ResolvedModel(
             id=spec.id, name=spec.name, provider=provider.id, provider_name=provider.name,
-            engine="litellm", model=spec.litellm_model or target,
+            engine="litellm", model=gateway_model_id(provider.id, native),
             api_key=api_key, base_url=runtime_base_url(provider, settings),
         )
 
-    # Raw ids: `codex/<model>` or any LiteLLM model string `provider/model`.
+    # Raw ids: `codex/<model>` or any `provider/model` string.
     provider_id, _, rest = target.partition("/")
     if provider_id == CODEX:
         return ResolvedModel(
@@ -582,8 +644,8 @@ def resolve_model(model_id: str | None, settings: dict[str, Any], fallback: str 
         api_key, _ = provider_credentials(provider_id, settings)
         return ResolvedModel(
             id=target, name=rest or target, provider=provider_id, provider_name=provider.name,
-            engine="litellm", model=target, api_key=api_key,
-            base_url=runtime_base_url(provider, settings),
+            engine="litellm", model=gateway_model_id(provider_id, rest) if rest else target,
+            api_key=api_key, base_url=runtime_base_url(provider, settings),
         )
 
     raise ValueError(f"Unknown model: {target}. Add it as a custom model in Settings.")

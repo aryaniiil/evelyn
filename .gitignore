@@ -1,7 +1,7 @@
 # Dependencies and build outputs (workspace and harness)
 node_modules/
 **/node_modules/
-**/lib/
+/lib/
 **/dist/
 **/.turbo/
 **/.cache/
@@ -16,6 +16,7 @@ evelyn/logs/*
 *.tsbuildinfo
 
 # Python
+*.egg-info/
 __pycache__/
 *.py[cod]
 .pytest_cache/

@@ -6,6 +6,12 @@ Append new entries at the top with date, commit, and a one-line outcome. Keep th
 
 ## Latest
 
+- 2026-12-11 · pending · One-command setup: `npm install` then `npm run dev` (via `predev` hook running `scripts/setup.mjs`: pip editable install, vendor `bun install`, frontend install/build when missing). Root `.gitignore` `**/lib/` narrowed to `/lib/` so `ui/frontend/lib/` and `vendor/opencodex/src/lib/` track in git (they were silently excluded). Standing rule added: commit + push after every change.
+- 2026-12-11 · pending · Replaced the LiteLLM gateway with a managed local **OpenCodex gateway**: vendored `lidge-jun/opencodex` v2.100.0 at `vendor/opencodex/` (upstream commit `239bfd4806d02ca832568c09a893be70cd8c67a6`, nested `.git` removed, see `EVELYN_VENDOR.md`), run isolated via Bun with its own `OPENCODEX_HOME`/`CODEX_HOME` so global `~/.codex/config.toml` is untouched. Verified exact config schema, adapter ids (`anthropic-key`/`openai-api` aliases avoid opencodex's OAuth-claimed ids), slug routing and `/healthz` from source + live probes. Added loopback-only `POST /__evelyn/reload` in vendor (config hot-reload, same PID/port/key). Python `OpenCodexGateway` compiles settings/env into `config.json`; one shared `AsyncCodex` uses `model_provider="opencodex"`. `litellm_gateway.py` deleted. Verified: 13 pytest tests (incl. real gateway + mock upstream streaming turn), vendor `bun run typecheck` clean, live Evelyn turns through the gateway returned "OK" for both CrowLLM MiniMax (`custom/ab356ecc`) and Gemini 3.5 Flash Lite.
+- 2026-12-11 · pending · UI: dropped streams can no longer leave an assistant bubble stuck in "Running"/thinking state (finalised in `App.tsx`, static UI rebuilt); upstream errors are reduced to their readable message; model switches clear the Codex `remote_id` so a new thread is started for the new model; BYOK idle timeout reduced from 2h to 5min. Manual probes: Gemini generateContent and gateway chat completions returned 200 "OK"; CrowLLM `/v1/models` works but `minimax-m3.1-flash:free` intermittently returns 429 "The lane is busy" or hangs. Evelyn MiniMax turn later succeeded end-to-end ("OK").
+- 2026-12-11 · pending · Fixed BYOK 401: `LiteLLMGateway.start()` now always regenerates `litellm_config.yaml` so its master key matches the running gateway (a stale config from another process caused "Invalid proxy server token"). Stopped empty `tool` activity cards from unrecognised Codex items; failed turns now emit a readable `error` SSE event. Live Gemini 3.5 Flash test reached Gemini successfully; upstream returned 429 quota exceeded.
+- 2026-12-11 · pending · Fixed gateway startup on Windows: LiteLLM has no `-m litellm` module, so the proxy now launches through `litellm_cli.main.proxy_server()`; child runs with `PYTHONIOENCODING=utf-8` (cp1252 crashed on LiteLLM's Unicode banner) and readiness uses `/health/liveliness` with a 60s deadline. Installed `litellm[proxy]` extras. Real proxy + API server verified locally.
+- 2026-12-10 · pending · BYOK now routes through a managed local LiteLLM proxy gateway (`evelyn/litellm_gateway.py`) on an ephemeral loopback port with a random master key; one shared Codex client uses `model_provider="litellm"` + `wire_api="responses"`. All LiteLLM providers are discoverable; curated providers stay first. Gateway reloads in place on settings changes. Fixed `FileChangePatchUpdatedNotification` activity and BYOK thread renames. 13 offline tests pass, including a real Codex SDK turn against a mock `/v1/responses` server.
 - 2026-12-10 · `6327bb7d` · All models now run through the Codex SDK: custom providers are registered as Codex `model_providers` with base URL + key, so tools/sandbox/streaming/thinking/naming come from Codex. Verified end-to-end against a mock Responses API (streamed token + done). Removed the hand-rolled LiteLLM tool loop.
 - 2026-12-10 · `f754013e` · Cleaned up non-OpenAI tool-call markup (MiniMax-style `<]minimax[>` / `[<invoke>]` delimiters) into readable text plus activity cards instead of raw tokens.
 - 2026-12-10 · `fa3fdb76` · Added live streaming: SSE endpoint emits meta (with generated thread title), token deltas, thinking deltas, tool/file activity and done/error; UI renders tokens incrementally with a collapsible Thinking block and activity cards. Verified a live streamed Gemini turn and thread auto-naming.
@@ -27,22 +33,25 @@ Append new entries at the top with date, commit, and a one-line outcome. Keep th
 
 ## Current state
 
-Evelyn is a personal agent with a **Next.js desktop UI** and a **Python backend** (Codex SDK + LiteLLM). DeepSeek Harness and its leftover files were removed. Do not restore them. Home is the default screen; the active UI is monochrome.
+Evelyn is a personal agent with a **Next.js desktop UI** and a **Python backend**. Every turn runs through `AsyncCodex`; BYOK providers are served by a managed local OpenCodex gateway (vendored `vendor/opencodex`). DeepSeek Harness and its leftover files were removed. Do not restore them. Home is the default screen; the active UI is monochrome.
 
 ### Stack
 
 - UI: Next.js 15 App Router, React 19, TypeScript, Tailwind CSS v4, shadcn, Lucide icons.
 - Desktop shell: Tauri v2 (`ui/src-tauri/`).
-- Backend: Python FastAPI + `openai-codex` SDK (`evelyn/`) + LiteLLM for non-Codex models.
-- Auth: existing Codex login / `CODEX_API_KEY`, plus per-provider API keys from Settings or env; no credentials in Git.
+- Backend: Python FastAPI + `openai-codex` SDK (`evelyn/`) + `evelyn/opencodex_gateway.py` (isolated Bun/OpenCodex proxy for BYOK providers).
+- Auth: existing Codex login / `CODEX_API_KEY` for `codex/*`; per-provider keys/endpoints from Settings or `.env` are compiled into `~/.evelyn/opencodex/config.json` and injected into the proxy only. No credentials in Git.
 
 ### Important paths
 
 - `AGENTS.md` — standing rules.
 - `design.md` — current UI design reference (tokens, shell, components, screens).
 - `WORKLOG.md` — this file.
-- `evelyn/agent.py` — `AsyncCodex` wrapper, LiteLLM routing, thread store and Codex login.
-- `evelyn/models.py` — provider catalog, model resolution and availability.
+- `evelyn/agent.py` — native + BYOK `AsyncCodex` clients, thread store, Codex login and gateway lifecycle.
+- `evelyn/models.py` — provider catalog (all LiteLLM providers), model resolution and availability.
+- `evelyn/opencodex_gateway.py` — generates `~/.evelyn/opencodex/config.json`, owns the isolated vendored OpenCodex subprocess, hot-reloads keys/models in place via `POST /__evelyn/reload`.
+- `vendor/opencodex/` — vendored `lidge-jun/opencodex` v2.100.0 (Bun/TS proxy); see its `EVELYN_VENDOR.md` for the upstream commit and Evelyn's two local changes.
+- `evelyn/codex_providers.py` — native and gateway-backed `AsyncCodex` client factories.
 - `evelyn/settings.py` — local settings (providers, keys, default model) and `.env` loader.
 - `evelyn/server.py` — local JSON API; serves `ui/frontend/out`.
 - `ui/frontend/app/` — Next App Router (`layout.tsx`, `page.tsx`, `globals.css`).
@@ -82,27 +91,36 @@ python -m evelyn.cli "task"
 - `GET /api/health` → `{ status, engine }`
 - `GET /api/models` → `{ models, default_model, providers, codex_authenticated }`
 - `GET/PATCH /api/settings`; `PUT/DELETE /api/providers/{id}`; `POST/DELETE /api/models/custom`
+- `POST /api/providers/{id}/models/fetch` → `{ models, source, api_base }`; `GET /api/providers/{id}/logo` → PNG
 - `GET /api/codex/status`; `POST /api/codex/login/device`; `POST /api/codex/login/api-key`; `POST /api/codex/logout`
-- `GET /api/workspaces` → `{ workspaces, current }`; `GET /api/folders?path=` → `{ path, parent, home, roots, folders }`
+- `GET /api/workspaces` → `{ workspaces, current }`; `GET /api/folders?path=` → `{ path, parent, home, roots, folders }`; `POST /api/workspaces/open`
 - `POST /api/threads` body `{ model?, workspace? }` → thread summary
 - `GET /api/threads` → `{ threads }`; `GET/PATCH/DELETE /api/threads/{id}` (PATCH accepts `title`, `model`, `workspace`)
 - `POST /api/threads/{id}/run` body `{ prompt, model?, workspace? }` → `{ thread_id, status, final_response, error, usage, model, model_name, workspace }`
+- `POST /api/threads/{id}/run/stream` → SSE `data: {json}\n\n` events: `meta`, `token`, `thinking`, `activity`, `done`, `error`
 
 Thread ids are Evelyn UUIDs; a Codex thread id is stored as `remote_id` when the first Codex turn runs. The UI hardcodes `http://127.0.0.1:8787` in `ui/frontend/lib/api.ts`.
 
 ## Verified
 
 - `npm run build:ui` passes and exports to `ui/frontend/out/`.
-- `python -m pytest -q tests` → 9 passed (offline; includes a stubbed LiteLLM completion and workspace tests).
+- `npm run build:ui` rebuilt the static site after the streaming-placeholder fix (Next.js 15 export succeeded).
+- `python -m pytest -q tests` → **13 passed** (offline): OpenCodex `config.json` compilation (adapter mapping, key/baseUrl resolution, custom models, loopback `allowPrivateNetwork`), stale-config rewrite, `CodexConfig` gateway overrides, provider/model resolution + routed slugs, thread/workspace persistence, missing-key errors, file-patch activity, and an end-to-end streamed turn through the real vendored gateway + mock chat upstream (verified `meta`, `token`, clean `done`, and that `mock-model` — not the catalog id — reached the upstream).
+- `bun run typecheck` in `vendor/opencodex` → **no type errors in 2,842 files** (includes Evelyn's `__evelyn/reload` module; upstream full test suite was not run).
+- Live Evelyn turns through the OpenCodex gateway on `127.0.0.1:8787`: CrowLLM MiniMax (`custom/ab356ecc`) and Gemini 3.5 Flash Lite both streamed `token "OK"` → `done completed`. Isolated startup verified to leave global `~/.codex/config.toml` byte-identical.
 - `cargo check --manifest-path ui/src-tauri/Cargo.toml` passes (Tauri shell compiles).
+- Real gateway subprocess started/stopped successfully; API server checked on `127.0.0.1:8787` → `GET /api/health` 200, `GET /api/models` 200 (196 providers), `GET /api/settings` 200, with no "Codex runtime unavailable" startup error.
+- Live Gemini 3.5 Flash streaming turn through the gateway: `meta` + `error` + `done (failed)` with no empty tool cards; the 401 was gone and Gemini replied with HTTP 429 `RESOURCE_EXHAUSTED` (quota), i.e. routing worked end-to-end.
 - API exercised on `127.0.0.1:8787`: model listing, thread create/run/delete, provider key save/clear, custom model add/remove, Codex status, drive/folder browsing, workspace persistence on threads. Invalid folder paths return 400. Missing credentials return clear 400/401 messages.
 - Browser DOM checks: chat renders, send produces the Codex sign-in error bubble, model picker lists 43 models across 14 providers, Settings renders every provider card, Codex device login displayed a code and `https://auth.openai.com/codex/device`.
-- No successful live model turn was possible in this session: Codex is not signed in, no provider keys were set during verification, and no local Ollama/LM Studio server is running. A real Codex turn was attempted and returned 401 from `api.openai.com` before sign-in. A Gemini key was added by the user afterwards; no turn was run with it.
+- No successful **external** model turn was possible in previous verification sessions: Codex was not signed in, no provider keys were set, and no local Ollama/LM Studio server was running. A real Codex turn returned 401 from `api.openai.com` before sign-in.
 - Browser re-verification after the latest UI changes was not possible: the in-app browser disconnected. The UI was type-checked and built; the earlier browser checks (before these changes) passed.
 
 ## Not yet verified / known gaps
 
-- Complete a live turn after signing in to Codex, or after adding a provider key / local model server. The LiteLLM path is covered by a stubbed test, not a live provider call.
+- Gemini and CrowLLM free tiers remain intermittently rate-limited upstream (429 quota / "lane is busy"); successful live turns were observed through OpenCodex for both. Codex native sign-in was not available, so `codex/*` turns were not verified live.
+- The upstream OpenCodex test suite was not run (15k+ tests); only `bun run typecheck`, targeted live probes, and Evelyn's Python suite were run. `serve-options.ts` dispatch for `/__evelyn/reload` was kept line-neutral to respect upstream's 2000-line ratchet.
+- Browser re-check after this backend change was not run; the REST and SSE shapes were left unchanged so the frontend needs no edits.
 - Tauri window has not been launched after the Next.js migration (`cargo check` passes; launching needs a visible desktop). Re-check `npm run tauri:dev` when a window can be opened.
 - Screenshots could not be captured in this session (no visible desktop window); UI checks used the accessibility tree and DOM instead.
 - Generated files: `ui/frontend/out/`, `.next/`, `node_modules/`, and `*.tsbuildinfo` are gitignored.
@@ -113,5 +131,9 @@ Thread ids are Evelyn UUIDs; a Codex thread id is stored as `remote_id` when the
 - Do not restore DeepSeek Harness or add its dependencies back.
 - Keep shadcn primitives in `components/ui/`; app components in `components/`; chat components in `components/chat/`; screens in `screens/`.
 - Keep icons as Lucide React components; no icon font.
-- Keep credentials out of Git. Runtime keys live in `~/.evelyn/settings.json` or `.env`; never commit either file.
+- Keep credentials out of Git. Runtime keys live in `~/.evelyn/settings.json` or `.env`; never commit either file. The generated `~/.evelyn/opencodex/config.json` also contains injected keys and is outside the repo.
+- Keep the REST and SSE contract in `ui/frontend/lib/api.ts` intact; backend changes must not require frontend edits.
+- Settings mutations must call `await agent.gateway.reload(agent.settings)` (hot reload via `POST /__evelyn/reload`) so keys/models take effect without respawning `AsyncCodex`.
+- `vendor/opencodex` is a vendored copy: only the two documented Evelyn changes (see `vendor/opencodex/EVELYN_VENDOR.md`) may diverge from upstream; re-vendor by re-cloning and re-applying them.
 - After UI changes: `npm run build:ui`, reload the API-served page, check browser console, and append a line here.
+- After every completed change: run checks, commit, and push to `origin` (`develop`) with the user's configured git credentials. Never commit credentials, `.env`, `~/.evelyn` data, `node_modules`, or build output.

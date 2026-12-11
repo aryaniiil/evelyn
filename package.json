@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Evelyn: Codex SDK agent with a Tauri UI.",
   "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "predev": "node scripts/setup.mjs",
     "dev": "python -m uvicorn evelyn.server:app --host 127.0.0.1 --port 8787",
     "dev:ui": "npm --prefix ui/frontend run dev",
     "build:ui": "npm --prefix ui/frontend run build",
@@ -13,6 +15,7 @@
     "test": "python -m pytest -q tests"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0"
+    "@tauri-apps/cli": "^2.13.0",
+    "bun": "^1.3.14"
   }
 }

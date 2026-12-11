@@ -209,6 +209,7 @@ export default function App() {
         message.id === replyId ? change(message) : message
       )))
     }
+    let terminal = false
 
     try {
       let id = activeThreadId
@@ -245,11 +246,13 @@ export default function App() {
             ],
           }))
         } else if (event.type === 'error') {
+          terminal = true
           updateReply((message) => ({
             ...message, text: message.text || event.message || 'Request failed',
             error: true, streaming: false,
           }))
         } else if (event.type === 'done') {
+          terminal = true
           updateReply((message) => ({
             ...message,
             text: event.final_response || message.text || '(no response)',
@@ -266,6 +269,16 @@ export default function App() {
         streaming: false,
       }))
     } finally {
+      // A dropped stream can end without a done/error event; never leave an
+      // assistant bubble stuck in the "thinking" state.
+      if (!terminal) {
+        updateReply((message) => ({
+          ...message,
+          text: message.text || 'The response ended before it completed. Please retry.',
+          error: true,
+          streaming: false,
+        }))
+      }
       setBusy(false)
       void refreshThreads()
     }
